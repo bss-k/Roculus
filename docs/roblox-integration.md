@@ -1,63 +1,52 @@
 # Connecting a Roblox game
 
-How to get Remote-Guard violations from your game's servers into Roculus, test it in Studio, and
-rotate the key later. You need a deployed Roculus ([deploy-oracle.md](deploy-oracle.md)) and an
-**ingest** key for your game (`create-key ... --scope ingest`).
+Adding a game needs nothing on the server: no commands, no `.env`, no restart. You need a deployed
+Roculus ([deploy-oracle.md](deploy-oracle.md)) and its **shared ingest key** (`create-key --all-games --scope ingest`).
 
-Roblox references used below: [Secrets store](https://create.roblox.com/docs/cloud-services/secrets)
-and [`HttpService:GetSecret`](https://create.roblox.com/docs/reference/engine/classes/HttpService#GetSecret).
-Check them if the menus have moved.
+## Once: make the Roblox package
 
-## How the key gets to Roculus
+1. In Studio, add `roblox/Roculus.luau` as a ModuleScript named `Roculus`, with `roblox/RoculusClient.luau`
+   inside it as a ModuleScript named `RoculusClient`.
+2. Set `INGEST_URL` in `Roculus` to `https://<your Roculus host>/v1/events`.
+3. Right-click `Roculus` → **Convert to Package**. Turn on **AutoUpdate** on its PackageLink to have every game
+   pick up new versions.
 
-`RoculusClient.luau` runs on the **server** only. It reads the key with
-`HttpService:GetSecret("RoculusApiKey")` and only ever puts it in the `Authorization` header:
-Roblox secrets can be added to a URL or header but can't be read as text or put in a request
-body. Clients (players' devices) never see it. The client reads the secret **once**, when
-`Roculus.new` runs, so a running server keeps the key it started with.
+## For each game
 
-## 1. Allow HTTP requests
-
-In Studio: **File → Experience Settings → Security → Allow HTTP Requests** on, then publish.
-Roblox's secrets documentation says this must be on before secrets can be used.
-
-## 2. Add the `RoculusApiKey` secret (live servers)
-
-In the [Creator Dashboard](https://create.roblox.com/dashboard/creations): select your experience
-→ **Secrets → Create Secret**. You need to own the experience (or its group).
-
-- **Name:** `RoculusApiKey` (or pass another name as `secretName` to `Roculus.new`)
-- **Secret:** the ingest key (`ocl_…`)
-- **Domain:** your Roculus host exactly, e.g. `roculus.example.com`. The secret can then only be sent
-  to that host. Avoid `*`.
-
-## 3. Add the client and connect it to Remote-Guard
-
-Put `roblox/RoculusClient.luau` in **ServerScriptService** (a ModuleScript named `RoculusClient`) and
-attach it to Remote-Guard from a server Script:
+1. **Insert the package** into **ServerScriptService**.
+2. **Allow HTTP requests:** File → Experience Settings → Security.
+3. **Add the secret:** [Creator Dashboard](https://create.roblox.com/dashboard/creations) → the game → **Secrets →
+   Create Secret**. Name `RoculusApiKey`, secret: the shared ingest key, domain: your Roculus host exactly
+   (no `https://`; avoid `*`). You need to own the experience (or its group).
+4. **Report detections** from a server script, then publish:
 
 ```lua
 local ServerScriptService = game:GetService("ServerScriptService")
-local Guard = require(ServerScriptService.RemoteGuard)
-local Roculus = require(ServerScriptService.RoculusClient)
+local Roculus = require(ServerScriptService.Roculus)
 
-local roculus = Roculus.new({ url = "https://roculus.example.com/v1/events" })
-Guard.logger:addSink(roculus:sink())
-game:BindToClose(function()
-	roculus:close()
-end)
+-- Behaviour your anti-cheat measured (category: "movement", "combat" or "other"):
+Roculus:Report(player, {
+	Category = "movement",
+	Rule = "MovedTooFar",
+	Detail = "moved 80 studs, allowed 28",
+	Mode = "shadow", -- "enforce" if the game stopped it
+})
+
+-- Every Remote-Guard violation (category "remote"):
+Guard.logger:addSink(Roculus:Sink())
 ```
 
-Each Remote-Guard violation becomes one event: the remote's name, the violated rule (Remote-Guard's
-`violation` name; the demo data uses names like `RateLimit` and `Schema`), the reason as detail,
-the player, the server's `JobId`, and the remote's mode (`enforce` or `shadow`). Events are sent
-in batches every 5 seconds. If the API is down or rate-limits the server, the client retries with
-backoff; it never blocks or errors the game.
+The game appears in the dashboard's menu once a live server has required the module, even before the
+first detection. No anti-cheat yet? A server Script with just the `require` line is enough to connect it.
 
-If the secret can't be loaded, the client disables itself and warns once in the server output:
-`[Roculus] disabled: could not load API key secret (...)`. The game keeps running.
+Events are sent in batches every 5 seconds. If the API is down or rate-limits the server, the client
+retries with backoff; it never blocks or errors the game. If the secret can't be loaded, the client
+turns itself off and warns once: `[Roculus] disabled: could not load API key secret (...)`.
 
-## 4. Testing in Studio
+The key is only ever put in the `Authorization` header: Roblox secrets can't be read as text, and
+players' devices never see them. It is read **once**, so a running server keeps the key it started with.
+
+## Testing in Studio
 
 **Use a separate test game in Roculus,** so play-test events don't mix with live data:
 
@@ -66,10 +55,8 @@ docker compose --profile deploy exec api node dist/bin/create-key.js --game "My 
 ```
 
 (The universe id only has to be unique in Roculus; any number you don't use for a real game works.)
-To *see* the test game's events, create a read key for it too and add it to `ROCULUS_READ_KEYS`
-on the server (e.g. `...,my-game-test=<its read key>`, then `docker compose --profile deploy up -d web`):
-it then appears in the dashboard's game menu. See "More than one game" in
-[deploy-oracle.md](deploy-oracle.md#more-than-one-game).
+The test game then appears in the dashboard's game menu. (With its own key, a game is always the one the
+key was made for, whichever place the key is used in.)
 
 Studio has its own **local secrets**: **File → Experience Settings → Security → Local Secrets**.
 Add `RoculusApiKey` there with the test key, following the form Studio shows. Roblox's secrets
@@ -105,6 +92,8 @@ Refused by reason (`bad_key` means a wrong, expired or revoked key; `invalid_sch
 payload didn't validate).
 
 ## Rotating the ingest key
+
+For the shared key, see "Keys" in [deploy-oracle.md](deploy-oracle.md#8-keys). For a game with its own key:
 
 Running servers keep the key they started with (it's read once, in `Roculus.new`), so give them
 time to be replaced:

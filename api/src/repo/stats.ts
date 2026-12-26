@@ -3,6 +3,7 @@
   violations list, to the last 24 hours.
 */
 import type { Db } from "../db/pool.js";
+import type { Category } from "../schemas/events.js";
 
 const LAST_24H = "occurred_at >= now() - interval '24 hours'";
 
@@ -14,10 +15,11 @@ export interface Summary {
   uniqueServers: number;
   lastEventAt: string | null;
   byRule: { rule: string; count: number }[];
+  byCategory: { category: Category; count: number }[];
 }
 
 export async function summary(db: Db, gameId: string): Promise<Summary> {
-  const [totals, byRule] = await Promise.all([
+  const [totals, byRule, byCategory] = await Promise.all([
     db.query(
       `SELECT count(*)                                 AS total,
               count(*) FILTER (WHERE mode = 'enforce') AS enforced,
@@ -34,9 +36,15 @@ export async function summary(db: Db, gameId: string): Promise<Summary> {
        GROUP BY rule ORDER BY count DESC, rule`,
       [gameId],
     ),
+    db.query(
+      `SELECT category, count(*) AS count FROM events
+       WHERE game_id = $1 AND ${LAST_24H}
+       GROUP BY category ORDER BY count DESC, category`,
+      [gameId],
+    ),
   ]);
   const row = totals.rows[0];
-  return { ...row, lastEventAt: row.lastEventAt?.toISOString() ?? null, byRule: byRule.rows };
+  return { ...row, lastEventAt: row.lastEventAt?.toISOString() ?? null, byRule: byRule.rows, byCategory: byCategory.rows };
 }
 
 export interface HourBucket {
@@ -63,7 +71,7 @@ export async function hourly(db: Db, gameId: string): Promise<HourBucket[]> {
 export async function topRemotes(db: Db, gameId: string, limit: number) {
   const { rows } = await db.query<{ remote: string; count: number }>(
     `SELECT remote, count(*) AS count FROM events
-     WHERE game_id = $1 AND ${LAST_24H}
+     WHERE game_id = $1 AND ${LAST_24H} AND remote IS NOT NULL
      GROUP BY remote ORDER BY count DESC, remote LIMIT $2`,
     [gameId, limit],
   );
@@ -76,7 +84,8 @@ export interface Violation {
   serverId: string;
   playerId: number;
   playerName: string;
-  remote: string;
+  category: Category;
+  remote: string | null; // null: a behaviour check, not a remote call
   rule: string;
   detail: string;
   mode: "shadow" | "enforce";
@@ -92,18 +101,19 @@ export interface Cursor {
 export async function listViolations(
   db: Db,
   gameId: string,
-  opts: { rule?: string; playerId?: number; remote?: string; limit: number; cursor?: Cursor },
+  opts: { category?: Category; rule?: string; playerId?: number; remote?: string; limit: number; cursor?: Cursor },
 ): Promise<{ items: Violation[]; next: Cursor | null }> {
   // Unused filters are passed as NULL and switch themselves off. node-pg plans each query with
   // its real values, so Postgres can still pick the player or remote index when one is set.
   const { rows } = await db.query(
     `SELECT id, occurred_at AS "occurredAt", server_id AS "serverId", player_id AS "playerId",
-            player_name AS "playerName", remote, rule, detail, mode
+            player_name AS "playerName", category, remote, rule, detail, mode
      FROM events
      WHERE game_id = $1
        AND ($2::text IS NULL OR rule = $2)
        AND ($6::bigint IS NULL OR player_id = $6)
        AND ($7::text IS NULL OR remote = $7)
+       AND ($8::text IS NULL OR category = $8)
        AND ($3::timestamptz IS NULL OR (occurred_at, id) < ($3, $4::bigint))
      ORDER BY occurred_at DESC, id DESC
      LIMIT $5`,
@@ -115,6 +125,7 @@ export async function listViolations(
       opts.limit + 1,
       opts.playerId ?? null,
       opts.remote ?? null,
+      opts.category ?? null,
     ],
   );
   // Fetching one extra row tells us whether another page exists without a COUNT query.

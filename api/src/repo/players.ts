@@ -3,6 +3,7 @@
   the requested time window (see lib/windows.ts).
 */
 import type { Querier } from "../db/pool.js";
+import type { Category } from "../schemas/events.js";
 import type { TimeWindow } from "../lib/windows.js";
 import { bucketCounts, type Bucket } from "./buckets.js";
 
@@ -134,6 +135,7 @@ export interface PlayerDetail {
     lastSeen: string | null;
   };
   byRule: { rule: string; count: number }[];
+  byCategory: { category: Category; count: number }[];
   byRemote: { remote: string; count: number }[];
   buckets: Bucket[];
 }
@@ -152,7 +154,7 @@ export async function getPlayer(db: Querier, gameId: string, playerId: number, w
 
   const scope = `game_id = $1 AND player_id = $2 AND occurred_at >= $3`;
   const params = [gameId, playerId, w.start];
-  const [totals, byRule, byRemote, buckets] = await Promise.all([
+  const [totals, byRule, byCategory, byRemote, buckets] = await Promise.all([
     db.query(
       `SELECT count(*)                                 AS total,
               count(*) FILTER (WHERE mode = 'enforce') AS enforced,
@@ -165,7 +167,11 @@ export async function getPlayer(db: Querier, gameId: string, playerId: number, w
     ),
     db.query(`SELECT rule, count(*) AS count FROM events WHERE ${scope} GROUP BY rule ORDER BY count DESC, rule`, params),
     db.query(
-      `SELECT remote, count(*) AS count FROM events WHERE ${scope} GROUP BY remote ORDER BY count DESC, remote`,
+      `SELECT category, count(*) AS count FROM events WHERE ${scope} GROUP BY category ORDER BY count DESC, category`,
+      params,
+    ),
+    db.query(
+      `SELECT remote, count(*) AS count FROM events WHERE ${scope} AND remote IS NOT NULL GROUP BY remote ORDER BY count DESC, remote`,
       params,
     ),
     bucketCounts(db, gameId, w, { playerId }),
@@ -184,6 +190,7 @@ export async function getPlayer(db: Querier, gameId: string, playerId: number, w
       lastSeen: t.lastSeen?.toISOString() ?? null,
     },
     byRule: byRule.rows,
+    byCategory: byCategory.rows,
     byRemote: byRemote.rows,
     buckets,
   };

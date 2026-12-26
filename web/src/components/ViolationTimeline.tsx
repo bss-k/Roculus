@@ -4,6 +4,7 @@
 */
 import { useEffect, useState } from "react";
 import { api, type Violation } from "../api/client";
+import { subject } from "../lib/categories";
 import { formatDateTime } from "../lib/format";
 import { ModeBadge } from "./ModeBadge";
 import { Empty } from "./Panel";
@@ -77,7 +78,7 @@ export function ViolationTimeline({ filter }: { filter: Filter }) {
               <div className="feed-body">
                 <div>
                   {byPlayer ? (
-                    <span className="mono">{v.remote}</span>
+                    <span className={v.remote ? "mono" : undefined}>{subject(v)}</span>
                   ) : (
                     <>
                       <strong>{v.playerName}</strong> <span className="muted">({v.playerId})</span>

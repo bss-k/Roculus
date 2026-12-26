@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { CurrentGame, gameLabel, useGames, type Game } from "./hooks/useGames";
+import type { GameInfo } from "./api/client";
+import { CurrentGame, useGames } from "./hooks/useGames";
 import { Ingestion } from "./pages/Ingestion";
 import { Overview } from "./pages/Overview";
 import { Players } from "./pages/Players";
@@ -53,13 +54,12 @@ export function App() {
           <div className="skeleton" />
         ) : !current ? (
           <div className="banner">
-            No games are set up for this dashboard. Add a read key to <code className="mono">ROCULUS_READ_KEYS</code> on
-            the server.
+            No games yet. A game appears here once one of its servers connects with your ingest key; reload to check.
           </div>
         ) : (
           // Keyed by game: switching remounts every screen, so no filter, open drawer, request
           // in flight or unlocked admin key carries over from one game to the next.
-          <CurrentGame.Provider value={current} key={current.slug}>
+          <CurrentGame.Provider value={current} key={current.universeId}>
             <Component />
           </CurrentGame.Provider>
         )}
@@ -68,14 +68,14 @@ export function App() {
   );
 }
 
-function GamePicker({ games, current, onChange }: { games: Game[]; current: Game; onChange: (slug: string) => void }) {
+function GamePicker({ games, current, onChange }: { games: GameInfo[]; current: GameInfo; onChange: (universeId: number) => void }) {
   return (
     <label className="game-picker">
       <span className="sr-only">Game</span>
-      <select value={current.slug} onChange={(e) => onChange(e.target.value)}>
+      <select value={current.universeId} onChange={(e) => onChange(Number(e.target.value))}>
         {games.map((g) => (
-          <option key={g.slug} value={g.slug}>
-            {g.info ? gameLabel(g) : `${g.slug} (read key not working)`}
+          <option key={g.universeId} value={g.universeId}>
+            {g.name}
           </option>
         ))}
       </select>

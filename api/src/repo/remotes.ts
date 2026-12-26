@@ -54,7 +54,7 @@ export async function listRemotes(db: Querier, gameId: string, w: TimeWindow, so
               count(*) FILTER (WHERE mode = 'shadow')  AS shadowed,
               max(occurred_at)                         AS last_seen
        FROM events
-       WHERE game_id = $1 AND occurred_at >= $2
+       WHERE game_id = $1 AND occurred_at >= $2 AND remote IS NOT NULL
        GROUP BY remote, player_id
      ), per_remote AS (
        SELECT remote,

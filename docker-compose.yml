@@ -53,11 +53,8 @@ services:
       dockerfile: web/Dockerfile
     environment:
       # Not `:?` here: compose checks that for every service, even ones whose profile is off.
-      # The web container refuses to start without a key instead (web/render-read-keys.sh).
-      # Set one of the two: several games, or the older single-game setting.
-      # The OCULUS_ names are from before the rename: still read, so an old .env keeps working.
-      ROCULUS_READ_KEYS: ${ROCULUS_READ_KEYS:-${OCULUS_READ_KEYS:-}}
-      ROCULUS_READ_KEY: ${ROCULUS_READ_KEY:-${OCULUS_READ_KEY:-}}
+      # The web container refuses to start without it instead (web/check-dashboard-key.sh).
+      ROCULUS_DASHBOARD_KEY: ${ROCULUS_DASHBOARD_KEY:-}
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ >/dev/null || exit 1"]
       interval: 10s

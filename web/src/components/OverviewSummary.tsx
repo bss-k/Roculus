@@ -15,7 +15,7 @@ export function OverviewSummary({ summary }: { summary: Summary | undefined }) {
     <section className="summary">
       <div>
         <h1 className="summary-title">Last 24 hours</h1>
-        <p className="summary-sub">Remote-Guard activity across {servers}, updated live</p>
+        <p className="summary-sub">Detections across {servers}, updated live</p>
       </div>
       <dl className="stats">
         {stats.map((s) => (

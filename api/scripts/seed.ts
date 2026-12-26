@@ -2,7 +2,7 @@
   Local demo data. Creates two demo games ("Demo Game" and "Demo Obby", so the dashboard's game
   picker has something to switch between), mints fresh ingest + read + admin keys for each, and
   sends ~24h of realistic violations through the real POST /v1/events path (so validation is
-  exercised). The read keys are written to web/.env.local (ROCULUS_READ_KEYS) for the Vite proxy.
+  exercised). A read key for all games is written to web/.env.local for the Vite proxy.
 
   Shape of the fake traffic:
     - steady background noise: laggy players tripping rate limits, old clients failing schemas
@@ -20,10 +20,10 @@ import { rotateKey, upsertGame } from "../src/repo/keys.js";
 import { MAX_BATCH, type ViolationEvent } from "../src/schemas/events.js";
 import { buildServer } from "../src/server.js";
 
-// slug: the game's name in ROCULUS_READ_KEYS. scale: share of the traffic below it gets.
+// scale: share of the traffic below it gets.
 const DEMO_GAMES = [
-  { slug: "demo", name: "Demo Game", universe: 1, scale: 1 },
-  { slug: "obby", name: "Demo Obby", universe: 2, scale: 0.35 },
+  { name: "Demo Game", universe: 1, scale: 1 },
+  { name: "Demo Obby", universe: 2, scale: 0.35 },
 ] as const;
 const HOUR = 3600_000;
 
@@ -122,10 +122,26 @@ function generate(now: number, scale: number): ViolationEvent[] {
     }
   });
 
+  // Behaviour checks: no remote involved.
+  for (let i = 0; i < 120 * scale; i++) {
+    const { id, name } = rand() < 0.5 ? pick(EXPLOITERS) : pick(PLAYERS);
+    const combat = rand() < 0.25;
+    events.push({
+      timestamp: Math.round(start + rand() * (now - start)),
+      serverId: pick(SERVERS),
+      playerId: id,
+      playerName: name,
+      category: combat ? "combat" : "movement",
+      rule: combat ? "HitTooFar" : "MovedTooFar",
+      detail: `${combat ? "hit from" : "moved"} ${30 + Math.floor(rand() * 90)} studs, allowed ${combat ? 12 : 28}`,
+      mode: "shadow",
+    });
+  }
+
   return events.sort((a, b) => a.timestamp - b.timestamp);
 }
 
-async function mintKey(db: ReturnType<typeof createPool>, gameId: string, scope: "ingest" | "read" | "admin") {
+async function mintKey(db: ReturnType<typeof createPool>, gameId: string | null, scope: "ingest" | "read" | "admin") {
   const raw = generateKey();
   await rotateKey(db, { gameId, scope, keyHash: hashKey(raw), keyPrefix: displayPrefix(raw) });
   return raw;
@@ -136,15 +152,12 @@ const db = createPool(config.DATABASE_URL);
 try {
   // Send through the real API (in-process, no network) with rate limits lifted for the seed.
   const app = buildServer({ config: { ...config, INGEST_BURST: 1e6 }, db, logger: false });
-  const readKeys: string[] = [];
   const printed: string[] = [];
   for (const demo of DEMO_GAMES) {
     const gameId = await upsertGame(db, demo.name, demo.universe);
     await db.query("DELETE FROM events WHERE game_id = $1", [gameId]);
     const ingestKey = await mintKey(db, gameId, "ingest");
-    const readKey = await mintKey(db, gameId, "read");
     const adminKey = await mintKey(db, gameId, "admin");
-    readKeys.push(`${demo.slug}=${readKey}`);
 
     const events = generate(Date.now(), demo.scale);
     for (let i = 0; i < events.length; i += MAX_BATCH) {
@@ -159,7 +172,7 @@ try {
 
     const countFor = (match: (e: ViolationEvent) => boolean) => events.filter(match).length;
     printed.push(
-      `"${demo.name}" (${demo.slug}): ${events.length} events, Attack ${countFor((e) => e.remote === "Attack")}`,
+      `"${demo.name}": ${events.length} events, Attack ${countFor((e) => e.remote === "Attack")}`,
       `  exploiters: ${exploitersFor(demo.scale).map((p) => `${p.name} (${countFor((e) => e.playerId === p.id)})`).join(", ")}`,
       `  ingest key (for manual curl tests): ${ingestKey}`,
       `  admin key (paste into the Ingestion & keys screen to unlock it): ${adminKey}`,
@@ -170,11 +183,11 @@ try {
   const envPath = fileURLToPath(new URL("../../web/.env.local", import.meta.url));
   await writeFile(
     envPath,
-    `# Written by npm run seed. Dev-only read keys (one per game) used by the Vite proxy.\nROCULUS_READ_KEYS=${readKeys.join(",")}\n`,
+    `# Written by npm run seed. Dev-only read key for all games, used by the Vite proxy.\nROCULUS_DASHBOARD_KEY=${await mintKey(db, null, "read")}\n`,
   );
 
   for (const line of printed) console.log(line);
-  console.log("read keys written to web/.env.local");
+  console.log("dashboard key written to web/.env.local");
 } finally {
   await db.end();
 }

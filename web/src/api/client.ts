@@ -1,6 +1,12 @@
 // Typed wrappers for the dashboard endpoints. Types mirror api/src/repo/stats.ts.
 
 export type Mode = "shadow" | "enforce";
+export type Category = "remote" | "movement" | "combat" | "other";
+
+export interface CategoryCount {
+  category: Category;
+  count: number;
+}
 
 export interface Summary {
   total: number;
@@ -10,6 +16,7 @@ export interface Summary {
   uniqueServers: number;
   lastEventAt: string | null;
   byRule: { rule: string; count: number }[];
+  byCategory: CategoryCount[];
 }
 
 export interface HourBucket {
@@ -29,7 +36,8 @@ export interface Violation {
   serverId: string;
   playerId: number;
   playerName: string;
-  remote: string;
+  category: Category;
+  remote: string | null; // null: a behaviour check, not a remote call
   rule: string;
   detail: string;
   mode: Mode;
@@ -86,6 +94,7 @@ export interface PlayerDetail {
     lastSeen: string | null;
   };
   byRule: RuleCount[];
+  byCategory: CategoryCount[];
   byRemote: RemoteCount[];
   buckets: Bucket[];
 }
@@ -122,19 +131,20 @@ export interface RemoteDetail {
 const BASE = "/dash/v1";
 
 /*
-  Which game the /dash/v1 calls are for. The browser only ever sends the game's slug (in
-  X-Roculus-Game); nginx in deploy, or the Vite proxy in dev, swaps it for that game's read key,
-  so no read key reaches the browser. Set by the app before any screen mounts, and again when
-  the game picker changes (which also remounts every screen, so nothing mixes two games).
+  Which game the /dash/v1 calls are for: its universe ID, sent in X-Roculus-Game. nginx in
+  deploy, or the Vite proxy in dev, adds the dashboard's read key, which never reaches the
+  browser. Set by the app before any screen mounts, and again when the game picker changes
+  (which also remounts every screen, so nothing mixes two games).
 */
-let requestGame = "";
-export function setRequestGame(slug: string) {
-  requestGame = slug;
+let requestGame: number | undefined;
+export function setRequestGame(universeId: number) {
+  requestGame = universeId;
 }
 
-async function getJsonFor<T>(game: string, path: string, signal?: AbortSignal): Promise<T> {
+async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
+  const headers: Record<string, string> = requestGame === undefined ? {} : { "x-roculus-game": String(requestGame) };
   // no-store: the same URL answers differently for each game, so never reuse a cached reply.
-  const res = await fetch(BASE + path, { signal, headers: { "x-roculus-game": game }, cache: "no-store" });
+  const res = await fetch(BASE + path, { signal, headers, cache: "no-store" });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     throw new Error(body.message ?? `request failed (${res.status})`);
@@ -142,28 +152,11 @@ async function getJsonFor<T>(game: string, path: string, signal?: AbortSignal): 
   return res.json() as Promise<T>;
 }
 
-function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
-  return getJsonFor<T>(requestGame, path, signal);
-}
-
-// A game as the API describes it (api/src/repo/keys.ts GameInfo).
+// A game as the API describes it (api/src/repo/games.ts).
 export interface GameInfo {
   name: string;
   universeId: number;
 }
-
-export const gamesApi = {
-  // The games this dashboard has read keys for: slugs only (written from ROCULUS_READ_KEYS).
-  list: async (signal?: AbortSignal): Promise<string[]> => {
-    const res = await fetch("/dash/games.json", { signal, cache: "no-store" });
-    if (!res.ok) throw new Error(`couldn't load the game list (${res.status})`);
-    const body = (await res.json()) as { games: { slug: string }[] };
-    return body.games.map((g) => g.slug);
-  },
-  // The name and universe behind one slug, asked with that game's own read key.
-  info: (slug: string, signal?: AbortSignal) =>
-    getJsonFor<{ game: GameInfo }>(slug, "/game", signal).then((r) => r.game),
-};
 
 // Builds a query string, leaving out unset params (the API rejects unknown or empty ones).
 function qs(params: Record<string, string | number | undefined>): string {
@@ -173,12 +166,13 @@ function qs(params: Record<string, string | number | undefined>): string {
 }
 
 export const api = {
+  games: (signal?: AbortSignal) => getJson<{ games: GameInfo[] }>("/games", signal).then((r) => r.games),
   summary: (signal?: AbortSignal) => getJson<Summary>("/stats/summary", signal),
   hourly: (signal?: AbortSignal) => getJson<{ hours: HourBucket[] }>("/stats/hourly", signal).then((r) => r.hours),
   topRemotes: (limit: number, signal?: AbortSignal) =>
     getJson<{ remotes: RemoteCount[] }>(`/stats/top-remotes?limit=${limit}`, signal).then((r) => r.remotes),
   violations: (
-    params: { rule?: string; playerId?: number; remote?: string; limit?: number; cursor?: string },
+    params: { category?: Category; rule?: string; playerId?: number; remote?: string; limit?: number; cursor?: string },
     signal?: AbortSignal,
   ) => getJson<ViolationPage>(`/violations?${qs(params)}`, signal),
 

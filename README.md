@@ -58,7 +58,7 @@ any refusal → one rejected_requests row (reason, key if known, ip, route, deta
 | `web/` | React + TypeScript + Vite dashboard (Overview, Violations, Players, Remotes, Ingestion & keys) |
 | `caddy/` | Deploy entry point: HTTPS, security headers, the dashboard login |
 | `scripts/` | `dev.mjs`, `smoke.mjs` (end-to-end check of a deploy), `backup.sh`, `restore.sh` |
-| `roblox/` | `RoculusClient.luau`, the server-side module that ships events |
+| `roblox/` | `Roculus.luau`, the module a game requires, and `RoculusClient.luau` inside it, which ships events |
 | `docs/` | [Deploying on Oracle Cloud](docs/deploy-oracle.md), [connecting a Roblox game](docs/roblox-integration.md) |
 
 ## Local setup
@@ -68,7 +68,7 @@ Requires Node 20+ and Docker.
 ```bash
 docker compose up -d db   # Postgres on localhost:5432 (also creates the test database)
 npm install
-npm run setup             # migrations + two demo games (~2.9k events); writes their read keys to web/.env.local
+npm run setup             # migrations + two demo games (~2.9k events); writes the dashboard key to web/.env.local
 npm run dev               # API on :3000, dashboard on http://localhost:5173
 ```
 
@@ -78,23 +78,31 @@ in the dashboard header. Run the checks CI runs: `npm run lint`, `npm run typech
 
 ## Several games on one dashboard
 
-One deploy can show several Roblox games (universes). The API was always per game: each key
-belongs to one game, and every endpoint only sees its key's game. The dashboard picks the game:
+One deploy shows every game (universe) you own, and games add themselves:
 
-- `.env` lists one read key per game: `ROCULUS_READ_KEYS=my-game=ocl_...,other-game=ocl_...`
-  (the older `ROCULUS_READ_KEY=ocl_...` still works for a single game).
-- When the `web` container starts, `web/render-read-keys.sh` checks that list and writes it
-  into nginx's config, plus `/dash/games.json`, which lists only the slugs (no keys).
-- The dashboard sends the chosen slug in an `X-Roculus-Game` header; nginx swaps it for that game's
-  read key. An unknown or missing slug gets a 400, never another game's key. Read keys never reach
-  the browser. In dev, `web/vite.config.ts` does the same from `web/.env.local`.
-- The game menu in the header is remembered in the browser's localStorage
-  (the slug only). Switching remounts every screen, so nothing carries over between games.
-- Key management stays per game: an admin key manages only its own game. The keys screen refuses
-  an admin key for a different game than the one on screen, and switching games locks it.
+- **One shared ingest key** goes into each game's Roblox secrets. The client sends the game's universe
+  ID in `X-Roculus-Game`; the first time a universe connects, the API adds it and looks up its name on
+  Roblox. At most 50 games can be added this way.
+- **One dashboard key** (`ROCULUS_DASHBOARD_KEY` in `.env`), a read key for all games. nginx (or Vite in
+  dev) adds it to each request; the browser only says which game it wants, and never sees the key.
+- The game menu lists what's in the database (`GET /v1/games`); the choice is remembered in localStorage.
+  Switching remounts every screen, so nothing carries over between games.
 
-Adding a game: create its read, ingest and admin keys with `create-key` (a new `--universe`),
-add `slug=<read key>` to `ROCULUS_READ_KEYS`, then `docker compose --profile deploy up -d web`.
+Both are made once, with `create-key --all-games`. Adding a game is then done entirely in Roblox:
+[docs/roblox-integration.md](docs/roblox-integration.md). A game can still have its own ingest, read
+and admin keys (`create-key --game "..." --universe <id>`); those only ever work for that game.
+
+## Detection categories
+
+| `category` | Shown as | For |
+| --- | --- | --- |
+| `remote` | Malicious remote call | a call that broke a rule; `remote` is required |
+| `movement` | Possible movement hack | moving too far or too fast, flying, noclip |
+| `combat` | Possible combat hack | hits from too far, impossible attack rates |
+| `other` | Other | anything else your anti-cheat measures |
+
+Only events with a `remote` appear on the Remotes screens. Events without a category (older clients)
+count as remote calls, except ones sent as the made-up remote `AntiCheat`, which count as movement.
 
 ## Threat model
 
@@ -108,15 +116,16 @@ but the API is on the public internet, so anyone can try. Each defense covers on
 | The dashboard framed by another site, content-type sniffing, leaking URLs in `Referer` | `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`; no `Server` header | `caddy/Caddyfile` |
 | Someone skips Caddy and talks to the API or nginx directly | Only Caddy publishes ports; the API, nginx and Postgres are reachable only inside the compose network (Postgres also on the VM's loopback) | `docker-compose.yml` |
 | A client fakes its IP in `X-Forwarded-For` to dodge the rejection-log cap | Caddy replaces the header with the real client IP; the API trusts it (`TRUST_PROXY`) only because nothing else can reach the API | `docker-compose.yml` |
-| Someone posts fake events or reads another game's data | Per-game API key in `Authorization: Bearer`; every query is scoped to the key's game | `plugins/guards.ts`, `repo/` |
+| Someone posts fake events or reads another game's data | API key in `Authorization: Bearer`; every query is scoped to one game: the key's own, or for a shared key the one named in `X-Roculus-Game` | `plugins/guards.ts`, `repo/` |
+| A leaked shared ingest key | It can post fake events for any game and add games (capped at 50), but can't read anything. Replace it with `create-key --all-games --scope ingest --grace-hours 168`, then update each game's secret. Give a game its own key if you want it isolated | `repo/games.ts` |
 | Database leak exposes working keys | Keys stored as SHA-256 hashes only; the raw key is shown once (CLI output or the rotate response, sent `Cache-Control: no-store`), never in any list or log | `lib/keys.ts`, `routes/admin.ts` |
 | Dashboard credentials let someone post events or manage keys | Three key scopes (`ingest`, `read`, `admin`); each endpoint accepts one, wrong scope → 403 | `api_keys.scope` |
-| Read key leaks from the browser | The browser never sees it: the Vite proxy (dev) or nginx (deploy) adds it server-side. With several games the browser sends only a game slug, and an unknown slug is refused rather than given another game's key | `web/vite.config.ts`, `web/nginx.conf.template`, `web/render-read-keys.sh` |
+| Read key leaks from the browser | The browser never sees it: the Vite proxy (dev) or nginx (deploy) adds it server-side. The browser sends only a universe ID, and an unknown one is refused | `web/vite.config.ts`, `web/nginx.conf.template` |
 | Admin key leaks from the browser | Typed in by the person when needed, held in React state only (no storage, URL or cookie), cleared on Lock, leaving the screen or reload; the proxy passes it through and never stores or adds one | `KeysPanel.tsx`, `/dash/admin` proxies |
 | A leaked key keeps working | Rotation with a grace period (0–7 days): both keys work until the old one's `expires_at`, then it gets 401 "expired"; at most two usable keys per scope, enforced under a lock on the game's row; revoke is immediate | `repo/keys.ts` |
 | Key management locks everyone out | Admin keys can't be rotated or revoked from the dashboard, only replaced with the CLI; one admin key per game (unique index) | `routes/admin.ts`, migration 003 |
 | Key changes go unnoticed | Every rotation and revocation (dashboard or CLI) writes an `admin_audit` row in the same transaction | `repo/keys.ts` |
-| A buggy or compromised server floods the API | Token bucket per key (ingest: 20 burst, 60/min; admin: its own, smaller bucket) with `Retry-After` | `lib/tokenBucket.ts`, `server.ts` |
+| A buggy or compromised server floods the API | Token bucket per key and game (ingest: 20 burst, 60/min; admin: its own, smaller bucket) with `Retry-After` | `lib/tokenBucket.ts`, `server.ts` |
 | Huge bodies exhaust memory | 128 KiB cap at Caddy and in the API, max 100 events per batch | `caddy/Caddyfile`, `server.ts`, `schemas/events.ts` |
 | Malformed or malicious payloads (extra fields, wrong types, `__proto__`) | Strict Zod schemas (unknown fields rejected), length caps on every string, Fastify's prototype-poisoning check | `schemas/` |
 | Replayed or back-dated events skew charts | Timestamps must be within the last 24h and no more than 5 min in the future | `schemas/events.ts` |
@@ -150,16 +159,19 @@ header already carries the dashboard login (basic auth), so the browser sends th
 ## API
 
 All endpoints need `Authorization: Bearer <key>`. Every refusal returns `{ "error": "<reason>", "message": "..." }`.
+A key for all games also needs `X-Roculus-Game: <universe id>` (except on `/v1/games`).
 
 | Method | Path | Key | Returns |
 | --- | --- | --- | --- |
 | POST | `/v1/events` | ingest | `202 { accepted }` |
-| GET | `/v1/stats/summary` | read | 24h totals, enforce/shadow split, unique players/servers, counts by rule |
+| POST | `/v1/connect` | ingest | `204`; sent once when a game server starts, so the game shows in the menu |
+| GET | `/v1/games` | read (all games) | every game: name and universe ID |
+| GET | `/v1/stats/summary` | read | 24h totals, enforce/shadow split, unique players/servers, counts by rule and by category |
 | GET | `/v1/stats/hourly` | read | 24 hourly buckets `{ hour, shadow, enforce }` |
 | GET | `/v1/stats/top-remotes?limit=5` | read | most-hit remotes, 24h (limit 1–20) |
-| GET | `/v1/violations?rule=&playerId=&remote=&limit=50&cursor=` | read | newest first, keyset-paginated (`nextCursor`); optional rule / player / remote filters |
+| GET | `/v1/violations?category=&rule=&playerId=&remote=&limit=50&cursor=` | read | newest first, keyset-paginated (`nextCursor`); optional category / rule / player / remote filters |
 | GET | `/v1/players?window=24h&sort=total&q=&limit=25&offset=0` | read | one row per player: latest name, total/enforced/shadowed, rules hit, remotes hit, first/last seen. `sort`: `total`, `enforced`, `lastSeen`. `q`: name prefix, or an exact player ID if numeric. Offset-paginated (`nextOffset`; limit ≤ 50, offset ≤ 1000) |
-| GET | `/v1/players/:playerId?window=24h` | read | summary, `byRule`, `byRemote`, distinct servers, time `buckets`; 404 if the player has no events in this game |
+| GET | `/v1/players/:playerId?window=24h` | read | summary, `byCategory`, `byRule`, `byRemote`, distinct servers, time `buckets`; 404 if the player has no events in this game |
 | GET | `/v1/remotes?window=24h&sort=total` | read | one row per remote (up to 200): totals, unique players, `byRule`, last seen, current `mode` (of its newest event), time `buckets` for a sparkline. `sort`: `total`, `enforced`, `uniquePlayers` |
 | GET | `/v1/remotes/:remote?window=24h` | read | summary, `byRule`, top 10 players, time `buckets`; 404 if the remote has no events in this game. URL-encode the name (≤ 100 chars) |
 | GET | `/v1/ingestion?window=24h` | read | per bucket, by arrival time: accepted events, and refused requests by reason (only those made with this game's keys, expired and revoked ones included); totals; `unattributedBadKey`: refusals whose key matched no game, counted across **all games** on the server |
@@ -184,14 +196,14 @@ Event shape (`timestamp` is Unix milliseconds):
 
 ```json
 { "events": [{ "timestamp": 1763664000000, "serverId": "6c1f…", "playerId": 123456,
-  "playerName": "Builderman", "remote": "Attack", "rule": "RateLimit",
+  "playerName": "Builderman", "category": "remote", "remote": "Attack", "rule": "RateLimit",
   "detail": "40 calls/s exceeds limit of 5/s", "mode": "enforce" }] }
 ```
 
 ## Roblox setup
 
-In short: an ingest key as the `RoculusApiKey` secret in Creator Hub, HTTP requests allowed,
-`RoculusClient.luau` in ServerScriptService as a Remote-Guard sink. Step by step, with a Studio
+In short: the shared ingest key as the `RoculusApiKey` secret in Creator Hub, HTTP requests allowed,
+the `Roculus` module in ServerScriptService. Step by step, with a Studio
 play-test plan and how to rotate the ingest key: [docs/roblox-integration.md](docs/roblox-integration.md).
 
 The client flushes every 5s (up to 3 batches of 100), retries 429/5xx/network errors with
@@ -206,11 +218,11 @@ moving hosts: [docs/deploy-oracle.md](docs/deploy-oracle.md). In short:
 ```bash
 cp .env.example .env    # POSTGRES_PASSWORD, DOMAIN, DASHBOARD_USER, DASHBOARD_PASSWORD_HASH (single quotes)
 docker compose --profile deploy up -d --build
-# first boot stops at the dashboard (no read key yet): create read, ingest and admin keys
-docker compose --profile deploy exec api node dist/bin/create-key.js --game "My Game" --universe <id> --scope read
-# put the read key in .env as ROCULUS_READ_KEYS=my-game=<read key> (one slug=key per game), then:
+# first boot stops at the dashboard (no key yet): create the two shared keys
+docker compose --profile deploy exec api node dist/bin/create-key.js --all-games --scope read     # .env: ROCULUS_DASHBOARD_KEY=<key>
+docker compose --profile deploy exec api node dist/bin/create-key.js --all-games --scope ingest   # each game's Roblox secret
 docker compose --profile deploy up -d
-BASE_URL=https://<DOMAIN> ROCULUS_INGEST_KEY=... ROCULUS_READ_KEY=... node scripts/smoke.mjs
+BASE_URL=https://<DOMAIN> ROCULUS_INGEST_KEY=... ROCULUS_READ_KEY=... ROCULUS_GAME=<universe id> node scripts/smoke.mjs
 ```
 
 Caddy is the only service with public ports (80/443). The API, the dashboard (nginx) and
@@ -220,7 +232,7 @@ nightly into `./backups`.
 
 ## Tests
 
-213 API tests (Vitest, against a real Postgres via `app.inject()`, no network):
+231 API tests (Vitest, against a real Postgres via `app.inject()`, no network):
 validation (11 bad-payload cases, malformed JSON, prototype pollution), auth (missing, malformed,
 unknown, revoked, expired, wrong-scope keys), payload size, per-key rate limiting, rejection-log
 flood cap, and every query endpoint (24h window, per-game isolation, rule filter, cursor paging

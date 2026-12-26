@@ -33,13 +33,15 @@ local API_MAX_BATCH = 100
 local FIELD_LIMITS = { serverId = 64, playerName = 32, remote = 100, rule = 64, detail = 256 }
 
 export type Mode = "shadow" | "enforce"
+export type Category = "remote" | "movement" | "combat" | "other"
 
 export type Event = {
 	timestamp: number, -- Unix ms
 	serverId: string,
 	playerId: number,
 	playerName: string,
-	remote: string,
+	category: Category,
+	remote: string?, -- required for the "remote" category
 	rule: string,
 	detail: string,
 	mode: Mode,
@@ -107,7 +109,8 @@ local function sanitize(event: Event): Event
 		serverId = clean(event.serverId, FIELD_LIMITS.serverId),
 		playerId = event.playerId,
 		playerName = clean(event.playerName, FIELD_LIMITS.playerName),
-		remote = clean(event.remote, FIELD_LIMITS.remote),
+		category = event.category,
+		remote = if event.remote then clean(event.remote, FIELD_LIMITS.remote) else nil,
 		rule = clean(event.rule, FIELD_LIMITS.rule),
 		detail = clean(event.detail, FIELD_LIMITS.detail),
 		mode = event.mode,
@@ -186,6 +189,27 @@ function RoculusClient.new(options: Options): Client
 		return exp * (0.5 + random() * 0.5) -- jitter: servers that failed together don't retry together
 	end
 
+	-- X-Roculus-Game tells the API which game a shared key is being used for.
+	local headers = {
+		["Content-Type"] = "application/json",
+		Authorization = authHeader,
+		["X-Roculus-Game"] = tostring(game.GameId),
+	}
+
+	-- Says hello once, so the game is on the dashboard before its first violation. Best effort:
+	-- the first batch of events adds the game too.
+	local function connect()
+		local ok, response = pcall(request, {
+			Url = (string.gsub(url, "/events$", "/connect")),
+			Method = "POST",
+			Headers = headers,
+			Body = "{}",
+		})
+		if ok and response.StatusCode >= 400 and response.StatusCode < 500 and response.StatusCode ~= 429 then
+			warnFn(string.format("could not connect: HTTP %d %s", response.StatusCode, response.Body or ""))
+		end
+	end
+
 	-- Sends one batch, retrying transient failures. Returns true if the API accepted it.
 	local function send(batch: { Event }, retries: number): boolean
 		local body = HttpService:JSONEncode({ events = batch })
@@ -193,7 +217,7 @@ function RoculusClient.new(options: Options): Client
 			local ok, response = pcall(request, {
 				Url = url,
 				Method = "POST",
-				Headers = { ["Content-Type"] = "application/json", Authorization = authHeader },
+				Headers = headers,
 				Body = body,
 			})
 
@@ -260,6 +284,7 @@ function RoculusClient.new(options: Options): Client
 							serverId = serverId,
 							playerId = event.userId,
 							playerName = event.playerName,
+							category = "remote",
 							remote = event.remote,
 							rule = event.violation or "Unknown",
 							detail = event.reason or "",
@@ -286,6 +311,7 @@ function RoculusClient.new(options: Options): Client
 
 	if enabled and options.autoStart ~= false then
 		task.spawn(function()
+			connect()
 			while running do
 				wait(flushInterval)
 				if running then

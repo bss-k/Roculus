@@ -1,19 +1,13 @@
 /*
   The games this dashboard can show, and which one it is showing.
 
-  The list comes from /dash/games.json (slugs only); each game's name and universe come from
-  the API, asked with that game's own read key. The choice is remembered in localStorage (just
-  the slug: nothing secret), which can be unavailable (private windows, blocked storage), so
-  every access is wrapped and a failure only means the choice isn't remembered.
+  The list comes from the API, which adds a game the first time one of its servers connects.
+  The choice is remembered in localStorage (the universe ID: nothing secret), which can be
+  unavailable (private windows, blocked storage), so every access is wrapped and a failure only
+  means the choice isn't remembered.
 */
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { gamesApi, setRequestGame, type GameInfo } from "../api/client";
-
-export interface Game {
-  slug: string;
-  info?: GameInfo; // missing when that game's read key didn't work
-  error?: string;
-}
+import { api, setRequestGame, type GameInfo } from "../api/client";
 
 const STORAGE_KEY = "roculus.game";
 
@@ -25,60 +19,48 @@ function remembered(): string | null {
   }
 }
 
-function remember(slug: string) {
+function remember(universeId: number) {
   try {
-    localStorage.setItem(STORAGE_KEY, slug);
+    localStorage.setItem(STORAGE_KEY, String(universeId));
   } catch {
     // Not remembered across reloads; the dashboard still works.
   }
 }
 
 export function useGames() {
-  const [games, setGames] = useState<Game[]>();
+  const [games, setGames] = useState<GameInfo[]>();
   const [error, setError] = useState<string>();
-  const [current, setCurrent] = useState<string>();
+  const [current, setCurrent] = useState<number>();
 
   useEffect(() => {
     const controller = new AbortController();
-    (async () => {
-      try {
-        const slugs = await gamesApi.list(controller.signal);
-        const infos = await Promise.allSettled(slugs.map((slug) => gamesApi.info(slug, controller.signal)));
-        const list = slugs.map((slug, i): Game => {
-          const result = infos[i]!;
-          return result.status === "fulfilled" ? { slug, info: result.value } : { slug, error: (result.reason as Error).message };
-        });
+    api
+      .games(controller.signal)
+      .then((list) => {
         const saved = remembered();
-        const pick = list.find((g) => g.slug === saved)?.slug ?? list[0]?.slug;
+        const pick = (list.find((g) => String(g.universeId) === saved) ?? list[0])?.universeId;
         // Before the screens mount, so their very first requests are already for this game.
-        if (pick) setRequestGame(pick);
+        if (pick !== undefined) setRequestGame(pick);
         setGames(list);
         setCurrent(pick);
-      } catch (err) {
-        if (!controller.signal.aborted) setError((err as Error).message);
-      }
-    })();
+      })
+      .catch((err: Error) => !controller.signal.aborted && setError(err.message));
     return () => controller.abort();
   }, []);
 
-  const select = useCallback((slug: string) => {
-    setRequestGame(slug);
-    remember(slug);
-    setCurrent(slug);
+  const select = useCallback((universeId: number) => {
+    setRequestGame(universeId);
+    remember(universeId);
+    setCurrent(universeId);
   }, []);
 
-  return { games, error, current: games?.find((g) => g.slug === current), select };
+  return { games, error, current: games?.find((g) => g.universeId === current), select };
 }
 
 // The game on screen, for components deep in a page (the key screen checks the admin key's
 // game against it). Always set inside <main>.
-export const CurrentGame = createContext<Game | null>(null);
+export const CurrentGame = createContext<GameInfo | null>(null);
 
-export function useCurrentGame(): Game | null {
+export function useCurrentGame(): GameInfo | null {
   return useContext(CurrentGame);
-}
-
-// "Name" when the API told us, else the slug from .env.
-export function gameLabel(game: Game): string {
-  return game.info?.name ?? game.slug;
 }

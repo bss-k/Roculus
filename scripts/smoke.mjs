@@ -4,6 +4,8 @@
 
     BASE_URL=https://roculus.example.com ROCULUS_INGEST_KEY=... ROCULUS_READ_KEY=... node scripts/smoke.mjs
 
+  With the shared (--all-games) keys, also set ROCULUS_GAME to the universe ID to test as.
+
   1. posts one test event to /v1/events with the ingest key
   2. reads it back from /v1/violations with the read key
   3. checks that a made-up key is refused (401 bad_key)
@@ -33,6 +35,7 @@ function check(name, ok, detail = "") {
 async function request(path, { key, method = "GET", body } = {}) {
   const headers = {};
   if (key) headers.authorization = `Bearer ${key}`;
+  if (process.env.ROCULUS_GAME) headers["x-roculus-game"] = process.env.ROCULUS_GAME;
   if (body) headers["content-type"] = "application/json";
   const res = await fetch(base + path, { method, headers, body: body && JSON.stringify(body), signal: AbortSignal.timeout(10_000) });
   const text = await res.text();

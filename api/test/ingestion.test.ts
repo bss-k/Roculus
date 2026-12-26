@@ -33,8 +33,8 @@ async function ingestAt(msAgo: number, serverId: string, n = 1, key = a.ingestKe
 
 async function rejectionAt(msAgo: number, reason: string, apiKeyId: string | null) {
   await db.query(
-    `INSERT INTO rejected_requests (received_at, reason, api_key_id, ip, route)
-     VALUES (now() - $1 * interval '1 millisecond', $2, $3, '127.0.0.1', '/v1/events')`,
+    `INSERT INTO rejected_requests (received_at, reason, api_key_id, game_id, ip, route)
+     VALUES (now() - $1 * interval '1 millisecond', $2, $3, (SELECT game_id FROM api_keys WHERE id = $3), '127.0.0.1', '/v1/events')`,
     [msAgo, reason, apiKeyId],
   );
 }

@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
-import { api, type Violation } from "../api/client";
+import { api, type Category, type Violation } from "../api/client";
 import { Empty, Panel } from "../components/Panel";
 import { ViolationsTable } from "../components/ViolationsTable";
 import { usePolling } from "../hooks/usePolling";
+import { CATEGORY_LABELS } from "../lib/categories";
 import { formatNumber } from "../lib/format";
 
 const PAGE_SIZE = 50;
 
 export function Violations() {
+  const [category, setCategory] = useState<Category | "">("");
   const [rule, setRule] = useState("");
   const [items, setItems] = useState<Violation[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -21,7 +23,7 @@ export function Violations() {
     const controller = new AbortController();
     setLoading(true);
     api
-      .violations({ rule: rule || undefined, limit: PAGE_SIZE }, controller.signal)
+      .violations({ category: category || undefined, rule: rule || undefined, limit: PAGE_SIZE }, controller.signal)
       .then((page) => {
         setItems(page.items);
         setCursor(page.nextCursor);
@@ -30,13 +32,13 @@ export function Violations() {
       .catch((err: Error) => !controller.signal.aborted && setError(err.message))
       .finally(() => !controller.signal.aborted && setLoading(false));
     return () => controller.abort();
-  }, [rule, reloadKey]);
+  }, [category, rule, reloadKey]);
 
   async function loadMore() {
     if (!cursor) return;
     setLoading(true);
     try {
-      const page = await api.violations({ rule: rule || undefined, limit: PAGE_SIZE, cursor });
+      const page = await api.violations({ category: category || undefined, rule: rule || undefined, limit: PAGE_SIZE, cursor });
       setItems((prev) => [...prev, ...page.items]);
       setCursor(page.nextCursor);
     } catch (err) {
@@ -48,6 +50,17 @@ export function Violations() {
 
   const filters = (
     <div className="filters">
+      <label>
+        Type{" "}
+        <select value={category} onChange={(e) => setCategory(e.target.value as Category | "")}>
+          <option value="">All types</option>
+          {(Object.keys(CATEGORY_LABELS) as Category[]).map((c) => (
+            <option key={c} value={c}>
+              {CATEGORY_LABELS[c]}
+            </option>
+          ))}
+        </select>
+      </label>
       <label>
         Rule{" "}
         <select value={rule} onChange={(e) => setRule(e.target.value)}>

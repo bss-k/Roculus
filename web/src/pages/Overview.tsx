@@ -1,3 +1,5 @@
+import { CountList } from "../components/CountList";
+import { CATEGORY_LABELS } from "../lib/categories";
 import { api } from "../api/client";
 import { HourlyChart } from "../components/HourlyChart";
 import { LiveFeed } from "../components/LiveFeed";
@@ -21,6 +23,16 @@ export function Overview() {
       <OverviewSummary summary={summary.data} />
       <Panel title="Per hour">
         {hourly.data ? <HourlyChart hours={hourly.data} /> : <div className="skeleton" />}
+      </Panel>
+      <Panel title="By type">
+        {summary.data ? (
+          <CountList
+            items={summary.data.byCategory.map((c) => ({ key: c.category, label: CATEGORY_LABELS[c.category], count: c.count }))}
+            empty="Nothing flagged in the last 24h."
+          />
+        ) : (
+          <div className="skeleton skeleton-short" />
+        )}
       </Panel>
       <Panel title="Most attacked remotes">
         {remotes.data ? <TopRemotes remotes={remotes.data} /> : <div className="skeleton skeleton-short" />}

@@ -11,8 +11,8 @@
   game's keys while looking at another's numbers. Switching games locks this screen again.
 */
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { AdminError, adminApi, type AuditRow, type KeyRow, type KeyStatus, type RotatedKey } from "../api/client";
-import { gameLabel, useCurrentGame, type Game } from "../hooks/useGames";
+import { AdminError, adminApi, type AuditRow, type GameInfo, type KeyRow, type KeyStatus, type RotatedKey } from "../api/client";
+import { useCurrentGame } from "../hooks/useGames";
 import { formatDateTime, timeAgo } from "../lib/format";
 import { Modal } from "./Modal";
 import { Empty, Panel } from "./Panel";
@@ -68,7 +68,7 @@ export function KeysPanel() {
   return <KeyManager game={game} adminKey={adminKey} onLock={lock} />;
 }
 
-function UnlockForm({ game, notice, onUnlocked }: { game: Game; notice: string | null; onUnlocked: (key: string) => void }) {
+function UnlockForm({ game, notice, onUnlocked }: { game: GameInfo; notice: string | null; onUnlocked: (key: string) => void }) {
   const [value, setValue] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -82,14 +82,10 @@ function UnlockForm({ game, notice, onUnlocked }: { game: Game; notice: string |
     try {
       // Proves the key is a working admin key, and says which game it manages.
       const keyGame = await adminApi.game(key);
-      if (!game.info) {
-        setError(`Can't check which game that admin key is for: the read key for “${game.slug}” isn't working.`);
-        return;
-      }
-      if (keyGame.universeId !== game.info.universeId) {
+      if (keyGame.universeId !== game.universeId) {
         setError(
           `That admin key is for “${keyGame.name}” (universe ${keyGame.universeId}), but the dashboard is showing ` +
-            `“${game.info.name}”. Use ${game.info.name}'s admin key, or switch games in the menu at the top.`,
+            `“${game.name}”. Use ${game.name}'s admin key, or switch games in the menu at the top.`,
         );
         return;
       }
@@ -107,9 +103,13 @@ function UnlockForm({ game, notice, onUnlocked }: { game: Game; notice: string |
       {notice && <div className="banner">{notice}</div>}
       <form className="unlock" onSubmit={submit}>
         <p className="muted">
-          Managing the keys of <strong>{gameLabel(game)}</strong> needs its <strong>admin key</strong> (made with{" "}
+          Managing the keys of <strong>{game.name}</strong> needs its <strong>admin key</strong> (made with{" "}
           <code className="mono">create-key --scope admin</code>). It stays in this page&apos;s memory only, until you
           lock, leave this screen, switch games or reload.
+        </p>
+        <p className="muted">
+          A game that joined with the shared ingest key has no keys of its own to manage here. The shared key is
+          replaced on the server with <code className="mono">create-key --all-games --scope ingest</code>.
         </p>
         <div className="unlock-row">
           <label className="sr-only" htmlFor="admin-key">
@@ -146,7 +146,7 @@ type Pending =
   | { kind: "revoke"; key: KeyRow }
   | null;
 
-function KeyManager({ game, adminKey, onLock }: { game: Game; adminKey: string; onLock: (reason?: string | null) => void }) {
+function KeyManager({ game, adminKey, onLock }: { game: GameInfo; adminKey: string; onLock: (reason?: string | null) => void }) {
   const [keys, setKeys] = useState<KeyRow[] | null>(null);
   const [audit, setAudit] = useState<{ items: AuditRow[]; nextCursor: string | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -155,8 +155,6 @@ function KeyManager({ game, adminKey, onLock }: { game: Game; adminKey: string; 
   const [pending, setPending] = useState<Pending>(null);
   const [busy, setBusy] = useState(false);
   const [newKey, setNewKey] = useState<RotatedKey | null>(null);
-  // Shown after rotating the read key, until you lock: the server's copy must be updated.
-  const [readRotation, setReadRotation] = useState<RotatedKey | null>(null);
   // Responses that arrive after this unmounts (Lock, leaving the screen) are dropped. Set on
   // mount as well as cleared on unmount: React's StrictMode mounts, unmounts and mounts again.
   const live = useRef(false);
@@ -204,7 +202,6 @@ function KeyManager({ game, adminKey, onLock }: { game: Game; adminKey: string; 
       if (pending.kind === "rotate") {
         const rotated = await adminApi.rotate(adminKey, pending.scope, pending.graceHours);
         setNewKey(rotated);
-        if (rotated.scope === "read") setReadRotation(rotated);
       } else {
         await adminApi.revoke(adminKey, pending.key.id);
       }
@@ -230,7 +227,7 @@ function KeyManager({ game, adminKey, onLock }: { game: Game; adminKey: string; 
 
   const header = (
     <div className="filters">
-      <span className="lock-state lock-open">🔓 Unlocked: {gameLabel(game)}</span>
+      <span className="lock-state lock-open">🔓 Unlocked: {game.name}</span>
       <button type="button" className="btn-ghost btn-small" onClick={() => refresh()}>
         Refresh
       </button>
@@ -242,16 +239,15 @@ function KeyManager({ game, adminKey, onLock }: { game: Game; adminKey: string; 
 
   return (
     <>
-      <Panel title={`API keys · ${gameLabel(game)}`} action={header}>
+      <Panel title={`API keys · ${game.name}`} action={header}>
         {error && <div className="banner">{error}</div>}
-        {readRotation && <ReadKeyNote rotated={readRotation} slug={game.slug} />}
 
         <div className="rotate-bar">
           <label>
             Key{" "}
             <select value={scope} onChange={(e) => setScope(e.target.value as "ingest" | "read")}>
               <option value="ingest">Ingest (game servers)</option>
-              <option value="read">Read (this dashboard)</option>
+              <option value="read">Read (scripts)</option>
             </select>
           </label>
           <label>
@@ -313,8 +309,7 @@ function KeyManager({ game, adminKey, onLock }: { game: Game; adminKey: string; 
           </p>
           {pending.graceHours === 0 && (
             <p className="error-text">
-              Anything still using the current key starts getting 401s right away
-              {pending.scope === "read" ? ", including this dashboard until the server is updated" : ""}.
+              Anything still using the current key starts getting 401s right away.
             </p>
           )}
         </Modal>
@@ -338,13 +333,12 @@ function KeyManager({ game, adminKey, onLock }: { game: Game; adminKey: string; 
         >
           <p>
             This {pending.key.scope} key stops working immediately and can&apos;t be restored.
-            {pending.key.scope === "read" && " If it's the key this dashboard runs on, the dashboard stops loading data."}
             {pending.key.scope === "ingest" && " Game servers still using it get 401s and drop their events."}
           </p>
         </Modal>
       )}
 
-      {newKey && <NewKeyModal rotated={newKey} slug={game.slug} onDone={() => setNewKey(null)} />}
+      {newKey && <NewKeyModal rotated={newKey} onDone={() => setNewKey(null)} />}
     </>
   );
 }
@@ -443,34 +437,7 @@ function AuditList({ items }: { items: AuditRow[] }) {
   );
 }
 
-// Where the new read key goes on the server: this game's entry in ROCULUS_READ_KEYS.
-function ReadKeySetting({ slug }: { slug: string }) {
-  return (
-    <>
-      <code className="mono">{slug}=</code> in <code className="mono">ROCULUS_READ_KEYS</code>
-      {slug === "main" && (
-        <>
-          {" "}
-          (or <code className="mono">ROCULUS_READ_KEY</code>, if your <code className="mono">.env</code> uses that)
-        </>
-      )}
-    </>
-  );
-}
-
-function ReadKeyNote({ rotated, slug }: { rotated: RotatedKey; slug: string }) {
-  const until = rotated.previous[0]?.expiresAt;
-  const ended = !until || Date.parse(until) <= Date.now();
-  return (
-    <div className="banner banner-amber" role="status">
-      You rotated the read key. Put the new key after <ReadKeySetting slug={slug} /> on the server (
-      <code className="mono">.env</code>, then <code className="mono">docker compose --profile deploy up -d web</code>)
-      {ended ? ". The old key has already stopped, so the dashboard can't load data until then." : ` before ${formatDateTime(until)}, when the old key stops.`}
-    </div>
-  );
-}
-
-function NewKeyModal({ rotated, slug, onDone }: { rotated: RotatedKey; slug: string; onDone: () => void }) {
+function NewKeyModal({ rotated, onDone }: { rotated: RotatedKey; onDone: () => void }) {
   const [copied, setCopied] = useState<"yes" | "failed" | null>(null);
   const field = useRef<HTMLInputElement>(null);
 
@@ -521,13 +488,9 @@ function NewKeyModal({ rotated, slug, onDone }: { rotated: RotatedKey; slug: str
           {Date.parse(old.expiresAt) <= Date.now() ? "has stopped working." : `keeps working until ${formatDateTime(old.expiresAt)}.`}
         </p>
       )}
-      {rotated.scope === "read" ? (
+      {rotated.scope === "ingest" && (
         <p>
-          Next: put this key after <ReadKeySetting slug={slug} /> on the server before the old one stops.
-        </p>
-      ) : (
-        <p>
-          Next: update the <code className="mono">RoculusApiKey</code> secret in Creator Hub. Running servers pick it up when they
+          Next: update this game&apos;s ingest key secret in Creator Hub. Running servers pick it up when they
           restart.
         </p>
       )}

@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { api, type WindowId } from "../api/client";
 import { usePolling } from "../hooks/usePolling";
+import { CATEGORY_LABELS } from "../lib/categories";
 import { formatDay, formatTime, timeAgo } from "../lib/format";
 import { chartLabels, windowLong } from "../lib/windows";
 import { BucketChart } from "./BucketChart";
@@ -55,8 +56,8 @@ export function PlayerDrawer({ playerId, playerName, initialWindow, onClose }: P
           accent="blue"
           hint={p?.firstSeen ? `first ${formatDay(p.firstSeen)} ${formatTime(p.firstSeen)}` : undefined}
         />
-        <KpiCard label="Enforced" value={p?.enforced} accent="red" hint="calls dropped" />
-        <KpiCard label="Shadow" value={p?.shadowed} accent="amber" hint="logged, still ran" />
+        <KpiCard label="Enforced" value={p?.enforced} accent="red" hint="blocked" />
+        <KpiCard label="Shadow" value={p?.shadowed} accent="amber" hint="logged only" />
         <KpiCard label="Servers" value={p?.servers} accent="blue" hint="distinct servers" />
       </div>
 
@@ -65,6 +66,16 @@ export function PlayerDrawer({ playerId, playerName, initialWindow, onClose }: P
       </Panel>
 
       <div className={updating ? "drawer-grid is-updating" : "drawer-grid"}>
+        <Panel title="Types">
+          {d ? (
+            <CountList
+              items={d.byCategory.map((c) => ({ key: c.category, label: CATEGORY_LABELS[c.category], count: c.count }))}
+              empty={`Nothing in the ${windowLong(windowId)}.`}
+            />
+          ) : (
+            !detail.error && <div className="skeleton skeleton-short" />
+          )}
+        </Panel>
         <Panel title="Rules">
           {d ? (
             <CountList

@@ -6,11 +6,18 @@ import { authed, rateLimit, requireKey } from "../plugins/guards.js";
 import { insertEvents } from "../repo/events.js";
 import { EventBatch } from "../schemas/events.js";
 
-export function ingestRoutes(db: Db, bucket: TokenBucket) {
+// registerGame adds a game the first time one of its servers uses the shared key.
+export function ingestRoutes(db: Db, bucket: TokenBucket, registerGame: (db: Db, universeId: number) => Promise<string>) {
   return async (app: FastifyInstance) => {
+    const onRequest = [requireKey(db, "ingest", registerGame), rateLimit(bucket)];
+
+    // Sent once when a game server starts, so a game shows up in the dashboard's menu straight
+    // away rather than at its first violation.
+    app.post("/v1/connect", { onRequest }, async (_request, reply) => reply.code(204).send());
+
     app.post(
       "/v1/events",
-      { onRequest: [requireKey(db, "ingest"), rateLimit(bucket)] },
+      { onRequest },
       async (request, reply) => {
         const { events } = validate(EventBatch, request.body);
         const key = authed(request);

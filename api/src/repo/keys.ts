@@ -1,10 +1,11 @@
 import type { Db, Querier } from "../db/pool.js";
+import type { GameInfo } from "./games.js";
 
 export type KeyScope = "ingest" | "read" | "admin";
 
 export interface ActiveKey {
   id: string;
-  gameId: string;
+  gameId: string | null; // null: a shared key, for every game
   scope: KeyScope;
 }
 
@@ -50,11 +51,6 @@ export async function upsertGame(db: Db, name: string, universeId: number): Prom
   return rows[0]!.id;
 }
 
-export interface GameInfo {
-  name: string;
-  universeId: number;
-}
-
 // The game a key belongs to, as the dashboard shows it (name and Roblox universe ID).
 export async function getGame(db: Db, gameId: string): Promise<GameInfo> {
   const { rows } = await db.query<GameInfo>(
@@ -79,7 +75,7 @@ export type RotateResult =
   | { status: "grace_in_progress"; inGrace: PreviousKey };
 
 export interface RotateInput {
-  gameId: string;
+  gameId: string | null; // null: the shared key of this scope
   scope: KeyScope;
   keyHash: Buffer;
   keyPrefix: string;
@@ -108,15 +104,18 @@ export async function rotateKey(db: Db, input: RotateInput): Promise<RotateResul
   if (!Number.isInteger(grace) || grace < 0 || grace > MAX_GRACE_HOURS) throw new Error(`invalid graceHours: ${grace}`);
   // One admin key per game (also enforced by the one_admin_key_per_game index).
   if (input.scope === "admin" && grace > 0) throw new Error("admin keys can't have a grace period");
+  if (input.scope === "admin" && !input.gameId) throw new Error("admin keys belong to one game");
 
   const client = await db.connect();
   try {
     await client.query("BEGIN");
-    await client.query("SELECT 1 FROM games WHERE id = $1 FOR UPDATE", [input.gameId]);
+    if (input.gameId) await client.query("SELECT 1 FROM games WHERE id = $1 FOR UPDATE", [input.gameId]);
+    // Shared keys have no game row to lock, so they take their turn on a named lock instead.
+    else await client.query("SELECT pg_advisory_xact_lock(hashtext('roculus.shared_keys'))");
 
     const usable = await client.query<{ id: string; prefix: string; expiresAt: Date | null }>(
       `SELECT id, key_prefix AS prefix, expires_at AS "expiresAt" FROM api_keys
-       WHERE game_id = $1 AND scope = $2 AND ${USABLE}
+       WHERE game_id IS NOT DISTINCT FROM $1::uuid AND scope = $2 AND ${USABLE}
        ORDER BY created_at DESC, id DESC
        FOR UPDATE`,
       [input.gameId, input.scope],

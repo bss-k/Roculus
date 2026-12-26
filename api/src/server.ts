@@ -3,6 +3,7 @@ import type { Config } from "./config.js";
 import type { Db } from "./db/pool.js";
 import { createTokenBucket } from "./lib/tokenBucket.js";
 import { registerErrorHandler } from "./plugins/errorHandler.js";
+import { createGameRegistry, fetchRobloxName, type FetchGameName } from "./repo/games.js";
 import { adminRoutes } from "./routes/admin.js";
 import { gameRoutes } from "./routes/game.js";
 import { ingestRoutes } from "./routes/ingest.js";
@@ -15,11 +16,12 @@ export interface ServerDeps {
   config: Config;
   db: Db;
   logger?: boolean;
+  fetchGameName?: FetchGameName; // tests replace the call to Roblox
 }
 
 const perSecond = (perMinute: number) => perMinute / 60;
 
-export function buildServer({ config, db, logger = true }: ServerDeps): FastifyInstance {
+export function buildServer({ config, db, logger = true, fetchGameName = fetchRobloxName }: ServerDeps): FastifyInstance {
   const app = Fastify({
     logger,
     bodyLimit: config.BODY_LIMIT_BYTES,
@@ -47,8 +49,10 @@ export function buildServer({ config, db, logger = true }: ServerDeps): FastifyI
     refillPerSecond: perSecond(config.ADMIN_PER_MINUTE),
   });
 
+  const registerGame = createGameRegistry(db, fetchGameName, (err) => app.log.warn({ err }, "couldn't fetch a game's name"));
+
   app.get("/healthz", async () => ({ ok: true }));
-  app.register(ingestRoutes(db, ingestBucket));
+  app.register(ingestRoutes(db, ingestBucket, registerGame));
   app.register(gameRoutes(db, readBucket));
   app.register(statsRoutes(db, readBucket));
   app.register(playersRoutes(db, readBucket));

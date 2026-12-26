@@ -4,13 +4,22 @@ All notable changes to this project. Versions follow [Semantic Versioning](https
 
 ## [Unreleased]
 
+### Added
+- Games add themselves: one shared ingest key works in every game, and a game appears in the menu, with its
+  Roblox name, when its first server connects. No server commands, `.env` edits or restarts per game.
+- Detection categories: malicious remote call, possible movement hack, possible combat hack, other. Shown on
+  every screen, with a filter on Violations. Behaviour checks no longer count as attacked remotes.
+- `roblox/Roculus.luau`: the one module a game requires, ready to turn into a Roblox package.
+
 ### Changed
+- **The dashboard needs `ROCULUS_DASHBOARD_KEY`**, which replaces `ROCULUS_READ_KEYS` / `ROCULUS_READ_KEY`. Follow
+  "Updating" in the [deploy guide](docs/deploy-oracle.md) to switch without downtime.
 - Renamed from Oculus to Roculus everywhere people see it: the Roblox module is `RoculusClient.luau`, its
-  default secret name is `RoculusApiKey`, and the `.env` settings are `ROCULUS_READ_KEYS` / `ROCULUS_READ_KEY`.
+  default secret name is `RoculusApiKey`.
 - The game menu is always shown, even with one game.
 
 ### Upgrading
-- An existing `.env` keeps working: the `OCULUS_READ_KEYS` / `OCULUS_READ_KEY` names are still read.
+- Existing games, their keys and their data carry on. Stored `AntiCheat` events become movement detections.
 - Keep the server's project folder name: Docker Compose names the database volume after it.
 - The database and backup files keep the name `oculus`, so existing data and backups still work.
 - A game that updates to `RoculusClient.luau` needs a `RoculusApiKey` secret, or its current secret's

@@ -20,8 +20,8 @@ export interface IngestionBucket {
 export interface IngestionOverview {
   buckets: IngestionBucket[];
   totals: { accepted: number; rejected: number; byReason: ReasonCounts };
-  // Requests with a key that matched nothing (or no key at all) can't be tied to any game, so
-  // they're counted across every game on this server, separately from the numbers above.
+  // Requests with a key that matched nothing (or no key at all, or an old shared key) can't be
+  // tied to any game, so they're counted across every game on this server, separately from the numbers above.
   unattributedBadKey: { count: number; scope: "all_games" };
 }
 
@@ -42,19 +42,18 @@ export async function ingestionOverview(db: Querier, gameId: string, w: TimeWind
        ORDER BY s.i`,
       params,
     ),
-    // Refusals count for this game when the request used one of its keys: wrong scope, bad
-    // payload, rate limited, too large, or a key of its that was expired or revoked.
+    // Refusals count for this game when the request used one of its keys, or a shared key while
+    // naming this game: wrong scope, bad payload, rate limited, too large, expired or revoked.
     db.query<{ i: number; reason: RejectReason; n: number }>(
       `SELECT ${b.bucketOf("r.received_at")} AS i, r.reason, count(*) AS n
        FROM rejected_requests r
-       JOIN api_keys k ON k.id = r.api_key_id
-       WHERE k.game_id = $4 AND r.received_at >= $1
+       WHERE r.game_id = $4 AND r.received_at >= $1
        GROUP BY 1, 2`,
       params,
     ),
     db.query<{ n: number }>(
       `SELECT count(*) AS n FROM rejected_requests
-       WHERE api_key_id IS NULL AND reason = 'bad_key' AND received_at >= $1`,
+       WHERE game_id IS NULL AND reason = 'bad_key' AND received_at >= $1`,
       [w.start],
     ),
   ]);

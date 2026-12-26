@@ -3,6 +3,7 @@ import { loadConfig, type Config } from "../src/config.js";
 import { createPool, type Db } from "../src/db/pool.js";
 import { displayPrefix, generateKey, hashKey } from "../src/lib/keys.js";
 import { insertEvents } from "../src/repo/events.js";
+import type { FetchGameName } from "../src/repo/games.js";
 import { rotateKey, upsertGame, type KeyScope } from "../src/repo/keys.js";
 import type { ViolationEvent } from "../src/schemas/events.js";
 import { buildServer } from "../src/server.js";
@@ -18,12 +19,16 @@ export async function resetDb(db: Db): Promise<void> {
   await db.query("TRUNCATE games, api_keys, events, rejected_requests, admin_audit RESTART IDENTITY CASCADE");
 }
 
-export function testApp(db: Db, overrides: Partial<Config> = {}): FastifyInstance {
+export function testApp(
+  db: Db,
+  overrides: Partial<Config> = {},
+  fetchGameName: FetchGameName = async () => null, // no network in tests
+): FastifyInstance {
   const config = { ...loadConfig({ DATABASE_URL: TEST_DATABASE_URL }), ...overrides };
-  return buildServer({ config, db, logger: false });
+  return buildServer({ config, db, logger: false, fetchGameName });
 }
 
-export async function mintKey(db: Db, gameId: string, scope: KeyScope): Promise<string> {
+export async function mintKey(db: Db, gameId: string | null, scope: KeyScope): Promise<string> {
   const raw = generateKey();
   await rotateKey(db, { gameId, scope, keyHash: hashKey(raw), keyPrefix: displayPrefix(raw) });
   return raw;

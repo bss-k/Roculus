@@ -33,6 +33,7 @@ export function registerErrorHandler(app: FastifyInstance, db: Db, bodyLimit: nu
       await insertRejection(db, {
         reason: rejection.reason,
         apiKeyId: rejection.apiKeyId ?? request.auth?.id ?? null,
+        gameId: request.auth?.gameId ?? null,
         ip: request.ip,
         route: request.routeOptions.url ?? request.url,
         detail: rejection.detail,

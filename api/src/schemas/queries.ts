@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { WINDOW_IDS } from "../lib/windows.js";
 import { MAX_GRACE_HOURS } from "../repo/keys.js";
+import { CATEGORIES } from "./events.js";
 import type { Cursor } from "../repo/stats.js";
 
 // Query strings arrive as text, so numbers are coerced. Every schema is strict.
@@ -58,6 +59,7 @@ const cursorParam = z
 const remoteName = z.string().min(1).max(100);
 
 export const ViolationsQuery = z.strictObject({
+  category: z.enum(CATEGORIES).optional(),
   rule: z.string().min(1).max(64).optional(),
   playerId: playerIdParam.optional(),
   remote: remoteName.optional(),
