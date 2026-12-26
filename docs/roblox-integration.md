@@ -10,41 +10,41 @@ Check them if the menus have moved.
 
 ## How the key gets to Roculus
 
-`OculusClient.luau` runs on the **server** only. It reads the key with
-`HttpService:GetSecret("OculusApiKey")` and only ever puts it in the `Authorization` header:
+`RoculusClient.luau` runs on the **server** only. It reads the key with
+`HttpService:GetSecret("RoculusApiKey")` and only ever puts it in the `Authorization` header:
 Roblox secrets can be added to a URL or header but can't be read as text or put in a request
 body. Clients (players' devices) never see it. The client reads the secret **once**, when
-`Oculus.new` runs, so a running server keeps the key it started with.
+`Roculus.new` runs, so a running server keeps the key it started with.
 
 ## 1. Allow HTTP requests
 
 In Studio: **File → Experience Settings → Security → Allow HTTP Requests** on, then publish.
 Roblox's secrets documentation says this must be on before secrets can be used.
 
-## 2. Add the `OculusApiKey` secret (live servers)
+## 2. Add the `RoculusApiKey` secret (live servers)
 
 In the [Creator Dashboard](https://create.roblox.com/dashboard/creations): select your experience
 → **Secrets → Create Secret**. You need to own the experience (or its group).
 
-- **Name:** `OculusApiKey` (or pass another name as `secretName` to `Oculus.new`)
+- **Name:** `RoculusApiKey` (or pass another name as `secretName` to `Roculus.new`)
 - **Secret:** the ingest key (`ocl_…`)
-- **Domain:** your Roculus host exactly, e.g. `oculus.example.com`. The secret can then only be sent
+- **Domain:** your Roculus host exactly, e.g. `roculus.example.com`. The secret can then only be sent
   to that host. Avoid `*`.
 
 ## 3. Add the client and connect it to Remote-Guard
 
-Put `roblox/OculusClient.luau` in **ServerScriptService** (a ModuleScript named `OculusClient`) and
+Put `roblox/RoculusClient.luau` in **ServerScriptService** (a ModuleScript named `RoculusClient`) and
 attach it to Remote-Guard from a server Script:
 
 ```lua
 local ServerScriptService = game:GetService("ServerScriptService")
 local Guard = require(ServerScriptService.RemoteGuard)
-local Oculus = require(ServerScriptService.OculusClient)
+local Roculus = require(ServerScriptService.RoculusClient)
 
-local oculus = Oculus.new({ url = "https://oculus.example.com/v1/events" })
-Guard.logger:addSink(oculus:sink())
+local roculus = Roculus.new({ url = "https://roculus.example.com/v1/events" })
+Guard.logger:addSink(roculus:sink())
 game:BindToClose(function()
-	oculus:close()
+	roculus:close()
 end)
 ```
 
@@ -55,7 +55,7 @@ in batches every 5 seconds. If the API is down or rate-limits the server, the cl
 backoff; it never blocks or errors the game.
 
 If the secret can't be loaded, the client disables itself and warns once in the server output:
-`[Oculus] disabled: could not load API key secret (...)`. The game keeps running.
+`[Roculus] disabled: could not load API key secret (...)`. The game keeps running.
 
 ## 4. Testing in Studio
 
@@ -66,16 +66,16 @@ docker compose --profile deploy exec api node dist/bin/create-key.js --game "My 
 ```
 
 (The universe id only has to be unique in Roculus; any number you don't use for a real game works.)
-To *see* the test game's events, create a read key for it too and add it to `OCULUS_READ_KEYS`
+To *see* the test game's events, create a read key for it too and add it to `ROCULUS_READ_KEYS`
 on the server (e.g. `...,my-game-test=<its read key>`, then `docker compose --profile deploy up -d web`):
 it then appears in the dashboard's game menu. See "More than one game" in
 [deploy-oracle.md](deploy-oracle.md#more-than-one-game).
 
 Studio has its own **local secrets**: **File → Experience Settings → Security → Local Secrets**.
-Add `OculusApiKey` there with the test key, following the form Studio shows. Roblox's secrets
+Add `RoculusApiKey` there with the test key, following the form Studio shows. Roblox's secrets
 documentation also says that secrets fail with "Can't find secret with given key" in plain local
 play tests and work on live servers and in collaborative testing. If you see that error (or the
-`[Oculus] disabled` warning), use **Team Test**, or a private server of a published test place
+`[Roculus] disabled` warning), use **Team Test**, or a private server of a published test place
 with the secret set in Creator Hub. Don't paste the key into a script instead: scripts are saved
 in the place file.
 
@@ -84,7 +84,7 @@ in the place file.
 With the test game's dashboard open:
 
 1. **Start a test server** (Team Test or a private server) and join with one player.
-   On the server output, there should be no `[Oculus]` warning.
+   On the server output, there should be no `[Roculus]` warning.
 2. **Trigger a rate-limit violation.** Pick a remote that has a rate limit in your Remote-Guard
    config. From the client (a temporary LocalScript, or Studio's command bar in the client view),
    fire it faster than its limit, e.g. `for i = 1, 50 do remote:FireServer() end`.
@@ -100,19 +100,19 @@ With the test game's dashboard open:
 6. **Stop the server** (`BindToClose` sends anything still queued). About 10 minutes later the
    server shows as "silent" on the Ingestion screen.
 
-If nothing arrives: the server output (any `[Oculus]` warning), then the Ingestion screen's
+If nothing arrives: the server output (any `[Roculus]` warning), then the Ingestion screen's
 Refused by reason (`bad_key` means a wrong, expired or revoked key; `invalid_schema` means the
 payload didn't validate).
 
 ## Rotating the ingest key
 
-Running servers keep the key they started with (it's read once, in `Oculus.new`), so give them
+Running servers keep the key they started with (it's read once, in `Roculus.new`), so give them
 time to be replaced:
 
 1. Dashboard → **Ingestion & keys → Keys**, unlock with the admin key, **Rotate** the ingest key
    with a grace period longer than your servers usually live (e.g. 3 or 7 days). Copy the new key
    from the one-time dialog.
-2. Creator Dashboard → your experience → **Secrets** → edit `OculusApiKey` → paste the new key.
+2. Creator Dashboard → your experience → **Secrets** → edit `RoculusApiKey` → paste the new key.
    New servers use it from now on; old servers keep working with the old key until the grace
    period ends.
 3. Watch the **Ingestion** screen. After the grace period, any server still on the old key shows

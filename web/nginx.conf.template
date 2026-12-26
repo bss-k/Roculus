@@ -10,13 +10,13 @@ map $request_uri $api_uri {
   ~^/dash(?<rest>/v1/.*)$ $rest;
   default "";
 }
-# The dashboard says which game it wants in X-Oculus-Game (a slug from /dash/games.json); this
-# picks that game's read key. The entries are written at container start from OCULUS_READ_KEYS
+# The dashboard says which game it wants in X-Roculus-Game (a slug from /dash/games.json); this
+# picks that game's read key. The entries are written at container start from ROCULUS_READ_KEYS
 # by render-read-keys.sh. A missing or unknown slug gets "", which is refused below: never
 # another game's key.
-map $http_x_oculus_game $oculus_read_key {
+map $http_x_roculus_game $roculus_read_key {
   default "";
-  include /etc/nginx/oculus/read-keys.map;
+  include /etc/nginx/roculus/read-keys.map;
 }
 # Same for the admin pass-through: /dash/admin/... -> /v1/admin/...
 map $request_uri $admin_uri {
@@ -32,7 +32,7 @@ server {
   # The games the dashboard can show: slugs only, no keys (written by render-read-keys.sh).
   location = /dash/games.json {
     limit_except GET { deny all; }
-    alias /etc/nginx/oculus/games.json;
+    alias /etc/nginx/roculus/games.json;
     default_type application/json;
     add_header Cache-Control "no-store" always;
   }
@@ -45,26 +45,26 @@ server {
     # (e.g. /dash/%761/...): refuse rather than guess.
     if ($api_uri = "") { return 400; }
     default_type application/json;
-    if ($oculus_read_key = "") {
+    if ($roculus_read_key = "") {
       return 400 '{"error":"unknown_game","message":"unknown game: reload the page and pick one from the list"}';
     }
     proxy_pass http://api$api_uri;
-    proxy_set_header Authorization "Bearer $oculus_read_key";
-    proxy_set_header X-Oculus-Game "";
+    proxy_set_header Authorization "Bearer $roculus_read_key";
+    proxy_set_header X-Roculus-Game "";
     # Keep the client IP that Caddy passed on, then add Caddy's: the API takes the first one.
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
   }
 
   # Key management: the admin key comes from the person using the dashboard, in
-  # X-Oculus-Admin-Key, and is passed through as "Authorization: Bearer". No key is ever added
+  # X-Roculus-Admin-Key, and is passed through as "Authorization: Bearer". No key is ever added
   # here. Overwriting Authorization also drops the browser's dashboard login (Caddy's basic
   # auth), which the API has no use for.
   location /dash/admin/ {
     limit_except GET POST { deny all; }
     if ($admin_uri = "") { return 400; }
     proxy_pass http://api$admin_uri;
-    proxy_set_header Authorization "Bearer $http_x_oculus_admin_key";
-    proxy_set_header X-Oculus-Admin-Key "";
+    proxy_set_header Authorization "Bearer $http_x_roculus_admin_key";
+    proxy_set_header X-Roculus-Admin-Key "";
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
   }
 

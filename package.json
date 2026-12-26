@@ -1,5 +1,5 @@
 {
-  "name": "oculus",
+  "name": "roculus",
   "private": true,
   "description": "Security telemetry dashboard for Roblox games protected by Remote-Guard",
   "workspaces": [

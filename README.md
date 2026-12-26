@@ -17,7 +17,7 @@ attacked, by whom, and whether the guard is blocking it (`enforce`) or only watc
 ```mermaid
 flowchart LR
   subgraph Roblox["Roblox game server"]
-    RG["Remote-Guard<br/>(validates remotes)"] -- violation events --> OC["OculusClient.luau<br/>queue · batch · retry"]
+    RG["Remote-Guard<br/>(validates remotes)"] -- violation events --> OC["RoculusClient.luau<br/>queue · batch · retry"]
     SS[("Secrets Store<br/>ingest key")] -. Authorization header .-> OC
   end
 
@@ -58,7 +58,7 @@ any refusal → one rejected_requests row (reason, key if known, ip, route, deta
 | `web/` | React + TypeScript + Vite dashboard (Overview, Violations, Players, Remotes, Ingestion & keys) |
 | `caddy/` | Deploy entry point: HTTPS, security headers, the dashboard login |
 | `scripts/` | `dev.mjs`, `smoke.mjs` (end-to-end check of a deploy), `backup.sh`, `restore.sh` |
-| `roblox/` | `OculusClient.luau`, the server-side module that ships events |
+| `roblox/` | `RoculusClient.luau`, the server-side module that ships events |
 | `docs/` | [Deploying on Oracle Cloud](docs/deploy-oracle.md), [connecting a Roblox game](docs/roblox-integration.md) |
 
 ## Local setup
@@ -81,20 +81,20 @@ in the dashboard header. Run the checks CI runs: `npm run lint`, `npm run typech
 One deploy can show several Roblox games (universes). The API was always per game: each key
 belongs to one game, and every endpoint only sees its key's game. The dashboard picks the game:
 
-- `.env` lists one read key per game: `OCULUS_READ_KEYS=my-game=ocl_...,other-game=ocl_...`
-  (the older `OCULUS_READ_KEY=ocl_...` still works for a single game).
+- `.env` lists one read key per game: `ROCULUS_READ_KEYS=my-game=ocl_...,other-game=ocl_...`
+  (the older `ROCULUS_READ_KEY=ocl_...` still works for a single game).
 - When the `web` container starts, `web/render-read-keys.sh` checks that list and writes it
   into nginx's config, plus `/dash/games.json`, which lists only the slugs (no keys).
-- The dashboard sends the chosen slug in an `X-Oculus-Game` header; nginx swaps it for that game's
+- The dashboard sends the chosen slug in an `X-Roculus-Game` header; nginx swaps it for that game's
   read key. An unknown or missing slug gets a 400, never another game's key. Read keys never reach
   the browser. In dev, `web/vite.config.ts` does the same from `web/.env.local`.
-- The game menu in the header (shown with 2+ games) is remembered in the browser's localStorage
+- The game menu in the header is remembered in the browser's localStorage
   (the slug only). Switching remounts every screen, so nothing carries over between games.
 - Key management stays per game: an admin key manages only its own game. The keys screen refuses
   an admin key for a different game than the one on screen, and switching games locks it.
 
 Adding a game: create its read, ingest and admin keys with `create-key` (a new `--universe`),
-add `slug=<read key>` to `OCULUS_READ_KEYS`, then `docker compose --profile deploy up -d web`.
+add `slug=<read key>` to `ROCULUS_READ_KEYS`, then `docker compose --profile deploy up -d web`.
 
 ## Threat model
 
@@ -121,9 +121,9 @@ but the API is on the public internet, so anyone can try. Each defense covers on
 | Malformed or malicious payloads (extra fields, wrong types, `__proto__`) | Strict Zod schemas (unknown fields rejected), length caps on every string, Fastify's prototype-poisoning check | `schemas/` |
 | Replayed or back-dated events skew charts | Timestamps must be within the last 24h and no more than 5 min in the future | `schemas/events.ts` |
 | Bad-key floods fill the `rejected_requests` table | Rejection logging is itself rate limited per (reason, IP) | `plugins/errorHandler.ts` |
-| Exploiter-controlled text (in violation details) breaks the client | The Luau client truncates every field to the API's limits and replaces invalid UTF-8 | `OculusClient.luau` |
+| Exploiter-controlled text (in violation details) breaks the client | The Luau client truncates every field to the API's limits and replaces invalid UTF-8 | `RoculusClient.luau` |
 | SQL injection | Parameterized queries only; batches use `unnest()` with typed arrays | `repo/` |
-| Key stolen from a game place file | Key lives in the Roblox Secrets Store, never in scripts | `OculusClient.luau` |
+| Key stolen from a game place file | Key lives in the Roblox Secrets Store, never in scripts | `RoculusClient.luau` |
 | Losing the VM loses the data | Nightly `pg_dump` with 7 days kept, a tested restore script, and a documented off-VM copy | `scripts/backup.sh`, `scripts/restore.sh` |
 
 **Why no HMAC request signing:** Roblox Secrets can only be placed in URLs or headers, never
@@ -131,7 +131,7 @@ used to compute a signature over the body, so the key is sent as a bearer token.
 
 **Why the admin key isn't sent as `Authorization` by the browser:** on the deployed site that
 header already carries the dashboard login (basic auth), so the browser sends the admin key as
-`X-Oculus-Admin-Key` and the `/dash/admin` proxy turns it into `Authorization: Bearer` for the API.
+`X-Roculus-Admin-Key` and the `/dash/admin` proxy turns it into `Authorization: Bearer` for the API.
 
 **Known limits:**
 - The dashboard login is one shared username and password, not per-person accounts, and
@@ -190,8 +190,8 @@ Event shape (`timestamp` is Unix milliseconds):
 
 ## Roblox setup
 
-In short: an ingest key as the `OculusApiKey` secret in Creator Hub, HTTP requests allowed,
-`OculusClient.luau` in ServerScriptService as a Remote-Guard sink. Step by step, with a Studio
+In short: an ingest key as the `RoculusApiKey` secret in Creator Hub, HTTP requests allowed,
+`RoculusClient.luau` in ServerScriptService as a Remote-Guard sink. Step by step, with a Studio
 play-test plan and how to rotate the ingest key: [docs/roblox-integration.md](docs/roblox-integration.md).
 
 The client flushes every 5s (up to 3 batches of 100), retries 429/5xx/network errors with
@@ -208,9 +208,9 @@ cp .env.example .env    # POSTGRES_PASSWORD, DOMAIN, DASHBOARD_USER, DASHBOARD_P
 docker compose --profile deploy up -d --build
 # first boot stops at the dashboard (no read key yet): create read, ingest and admin keys
 docker compose --profile deploy exec api node dist/bin/create-key.js --game "My Game" --universe <id> --scope read
-# put the read key in .env as OCULUS_READ_KEYS=my-game=<read key> (one slug=key per game), then:
+# put the read key in .env as ROCULUS_READ_KEYS=my-game=<read key> (one slug=key per game), then:
 docker compose --profile deploy up -d
-BASE_URL=https://<DOMAIN> OCULUS_INGEST_KEY=... OCULUS_READ_KEY=... node scripts/smoke.mjs
+BASE_URL=https://<DOMAIN> ROCULUS_INGEST_KEY=... ROCULUS_READ_KEY=... node scripts/smoke.mjs
 ```
 
 Caddy is the only service with public ports (80/443). The API, the dashboard (nginx) and
@@ -252,15 +252,15 @@ Not measured yet. Capture these from the live deploy (not the seed), and note th
 volume next to each:
 
 - **Ingest throughput and latency.** `npm run loadtest -w api -- ingest --url <base>` with
-  `OCULUS_INGEST_KEY` for a throwaway game: accepted events/s and p50/p95/p99 per 100-event batch.
+  `ROCULUS_INGEST_KEY` for a throwaway game: accepted events/s and p50/p95/p99 per 100-event batch.
   Normal rate limits cap a key at 60 batches/min, so measure the server on an instance with higher
   `INGEST_*` limits, and real usage on the live one.
 - **Dashboard query time at real volume.** `npm run loadtest -w api -- reads --url <base>` with
-  `OCULUS_READ_KEY`: p50/p95 for every dashboard endpoint. `EXPLAIN ANALYZE` whichever is slow.
+  `ROCULUS_READ_KEY`: p50/p95 for every dashboard endpoint. `EXPLAIN ANALYZE` whichever is slow.
 - **Events per day**, and the **refusal mix by reason** (the Ingestion screen, or
   `SELECT reason, count(*) FROM rejected_requests GROUP BY reason`), including the unattributed
   bad-key rate.
-- **Client drop rate.** `[Oculus] dropped` warnings in live server logs.
+- **Client drop rate.** `[Roculus] dropped` warnings in live server logs.
 - **Backups.** Dump size and duration from `docker compose logs backup`, and how long a restore
   drill takes.
 - **VM headroom.** `docker stats` (CPU, memory per service) against the Always Free allowance.

@@ -44,23 +44,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build API image
-        run: docker build -f api/Dockerfile -t oculus-api:ci .
+        run: docker build -f api/Dockerfile -t roculus-api:ci .
       - name: Build web image
-        run: docker build -f web/Dockerfile -t oculus-web:ci .
+        run: docker build -f web/Dockerfile -t roculus-web:ci .
       - name: Validate Caddyfile
         # A throwaway hash: caddy validate needs a well-formed one to load the basic_auth block.
         run: |
           HASH=$(docker run --rm caddy:2-alpine caddy hash-password --plaintext ci-only-not-a-secret)
-          docker run --rm -e DOMAIN=oculus.example.com -e DASHBOARD_USER=ci -e DASHBOARD_PASSWORD_HASH="$HASH" \
+          docker run --rm -e DOMAIN=roculus.example.com -e DASHBOARD_USER=ci -e DASHBOARD_PASSWORD_HASH="$HASH" \
             -v "$PWD/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" \
             caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
       - name: Check nginx config (rendered from the template, as in the web image)
         # Throwaway values in the shape of real keys: several games, then the single-key setting.
         run: |
           docker run --rm --add-host api:127.0.0.1 \
-            -e OCULUS_READ_KEYS="game-a=ci_only_not_a_real_key_a,game-b=ci_only_not_a_real_key_b" oculus-web:ci \
+            -e ROCULUS_READ_KEYS="game-a=ci_only_not_a_real_key_a,game-b=ci_only_not_a_real_key_b" roculus-web:ci \
             sh -c '/docker-entrypoint.sh nginx -t'
-          docker run --rm --add-host api:127.0.0.1 -e OCULUS_READ_KEY=ci_only_not_a_real_key oculus-web:ci \
+          docker run --rm --add-host api:127.0.0.1 -e ROCULUS_READ_KEY=ci_only_not_a_real_key roculus-web:ci \
             sh -c '/docker-entrypoint.sh nginx -t'
       - name: Validate docker-compose.yml
         run: docker compose --env-file .env.example --profile deploy config --quiet

@@ -2,7 +2,7 @@
   Local demo data. Creates two demo games ("Demo Game" and "Demo Obby", so the dashboard's game
   picker has something to switch between), mints fresh ingest + read + admin keys for each, and
   sends ~24h of realistic violations through the real POST /v1/events path (so validation is
-  exercised). The read keys are written to web/.env.local (OCULUS_READ_KEYS) for the Vite proxy.
+  exercised). The read keys are written to web/.env.local (ROCULUS_READ_KEYS) for the Vite proxy.
 
   Shape of the fake traffic:
     - steady background noise: laggy players tripping rate limits, old clients failing schemas
@@ -20,7 +20,7 @@ import { rotateKey, upsertGame } from "../src/repo/keys.js";
 import { MAX_BATCH, type ViolationEvent } from "../src/schemas/events.js";
 import { buildServer } from "../src/server.js";
 
-// slug: the game's name in OCULUS_READ_KEYS. scale: share of the traffic below it gets.
+// slug: the game's name in ROCULUS_READ_KEYS. scale: share of the traffic below it gets.
 const DEMO_GAMES = [
   { slug: "demo", name: "Demo Game", universe: 1, scale: 1 },
   { slug: "obby", name: "Demo Obby", universe: 2, scale: 0.35 },
@@ -170,7 +170,7 @@ try {
   const envPath = fileURLToPath(new URL("../../web/.env.local", import.meta.url));
   await writeFile(
     envPath,
-    `# Written by npm run seed. Dev-only read keys (one per game) used by the Vite proxy.\nOCULUS_READ_KEYS=${readKeys.join(",")}\n`,
+    `# Written by npm run seed. Dev-only read keys (one per game) used by the Vite proxy.\nROCULUS_READ_KEYS=${readKeys.join(",")}\n`,
   );
 
   for (const line of printed) console.log(line);

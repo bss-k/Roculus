@@ -89,12 +89,12 @@ Check: `docker compose version`.
 
 ## 4. Point a DNS name at the VM
 
-At your DNS provider, add an **A record** for the name you'll use (e.g. `oculus.example.com`)
+At your DNS provider, add an **A record** for the name you'll use (e.g. `roculus.example.com`)
 pointing at the VM's public IP. Caddy can only get a certificate once this resolves. Check from
 your own computer:
 
 ```bash
-dig +short oculus.example.com
+dig +short roculus.example.com
 ```
 
 If you ever recreate the VM, its public IP changes: update the record.
@@ -102,7 +102,7 @@ If you ever recreate the VM, its public IP changes: update the record.
 ## 5. Configure
 
 ```bash
-git clone <your repo URL> oculus && cd oculus
+git clone <your repo URL> roculus && cd roculus
 cp .env.example .env
 ```
 
@@ -114,7 +114,7 @@ Fill in `.env` (it's git-ignored; never commit it):
 | `DOMAIN` | the DNS name from step 4 |
 | `DASHBOARD_USER` | the dashboard login name (letters, digits, `.`, `_`, `-`) |
 | `DASHBOARD_PASSWORD_HASH` | a bcrypt hash of the dashboard password, **in single quotes** (see below) |
-| `OCULUS_READ_KEYS` | leave empty for now: created in step 6 |
+| `ROCULUS_READ_KEYS` | leave empty for now: created in step 6 |
 | `BACKUP_HOUR_UTC`, `BACKUP_KEEP_DAYS` | optional; default 3 (03:00 UTC) and 7 |
 
 Make the password hash (it asks for the password twice, without echoing it):
@@ -144,11 +144,11 @@ docker compose --profile deploy exec api node dist/bin/create-key.js --game "My 
 docker compose --profile deploy exec api node dist/bin/create-key.js --game "My Game" --universe <universeId> --scope admin
 ```
 
-- **read**: put it in `.env` as `OCULUS_READ_KEYS=my-game=<read key>`. `my-game` is a short
+- **read**: put it in `.env` as `ROCULUS_READ_KEYS=my-game=<read key>`. `my-game` is a short
   name you pick for this game (lowercase letters, digits and dashes); the dashboard shows the
-  game's real name. The older `OCULUS_READ_KEY=<read key>` also still works for a single game,
+  game's real name. The older `ROCULUS_READ_KEY=<read key>` also still works for a single game,
   but set only one of the two.
-- **ingest**: goes into Roblox as the `OculusApiKey` secret ([roblox-integration.md](roblox-integration.md)).
+- **ingest**: goes into Roblox as the `RoculusApiKey` secret ([roblox-integration.md](roblox-integration.md)).
 - **admin**: keep it in your password manager. It unlocks key management on the dashboard's
   "Ingestion & keys" screen. It is never stored by the dashboard, only typed in when needed.
 
@@ -165,27 +165,26 @@ certificate within a minute or so; `docker compose --profile deploy logs caddy` 
 **Test from outside** (your own computer), which also proves the two firewall layers are open:
 
 ```bash
-curl -I http://oculus.example.com/            # expect 308, redirecting to https://
-curl -I https://oculus.example.com/           # expect 401: the dashboard wants its login
+curl -I http://roculus.example.com/            # expect 308, redirecting to https://
+curl -I https://roculus.example.com/           # expect 401: the dashboard wants its login
 ```
 
 Then run the smoke test. It needs Node 20+; on the VM itself, run it in a container:
 
 ```bash
 docker run --rm -v "$PWD/scripts:/scripts:ro" \
-  -e BASE_URL=https://oculus.example.com -e OCULUS_INGEST_KEY=<ingest key> -e OCULUS_READ_KEY=<read key> \
+  -e BASE_URL=https://roculus.example.com -e ROCULUS_INGEST_KEY=<ingest key> -e ROCULUS_READ_KEY=<read key> \
   node:22-alpine node /scripts/smoke.mjs
 ```
 
-Use one game's ingest and read keys (the same game's). It posts one test event (remote `OculusSmokeTest`, player `OculusSmoke`, shadow mode), reads it
+Use one game's ingest and read keys (the same game's). It posts one test event (remote `RoculusSmokeTest`, player `RoculusSmoke`, shadow mode), reads it
 back, checks that a made-up key is refused and that Caddy's security headers are present, and
 exits non-zero if anything fails. The test event stays visible on the dashboard. Finally, open
-`https://oculus.example.com/` in a browser and log in.
+`https://roculus.example.com/` in a browser and log in.
 
 ### More than one game
 
-The dashboard can switch between several games (a menu appears in its header once there are
-two or more). For each extra game:
+The menu in the dashboard's header switches between games. For each extra game:
 
 1. Create its keys with a new name and universe ID:
 
@@ -198,10 +197,10 @@ two or more). For each extra game:
 2. Add its read key to the list in `.env`, separated by a comma (placeholders shown):
 
    ```bash
-   OCULUS_READ_KEYS=my-game=ocl_xxxxxxxx,other-game=ocl_yyyyyyyy
+   ROCULUS_READ_KEYS=my-game=ocl_xxxxxxxx,other-game=ocl_yyyyyyyy
    ```
 
-   If your `.env` still has the single-game `OCULUS_READ_KEY=...` line, move that key into the
+   If your `.env` still has the single-game `ROCULUS_READ_KEY=...` line, move that key into the
    list (as `my-game=<that key>`) and delete the old line: the dashboard refuses to start with both.
 
 3. Restart the dashboard: `docker compose --profile deploy up -d web`. Its log
@@ -215,6 +214,18 @@ in the header menu first.
 How it stays safe: the read keys never leave the server. The browser only says which game it
 wants (by its short name); nginx adds that game's read key, and refuses a name it doesn't know
 rather than falling back to another game's key.
+
+### Changing the domain
+
+`DOMAIN` can list several names, so game servers can keep using the old one while you switch:
+
+1. Add an A record for the new name (section 4) and wait until `dig +short <new name>` shows the VM's IP.
+2. In `.env`: `DOMAIN="new.example.com, old.example.com"`, then
+   `docker compose --profile deploy up -d caddy`. Both names now work, each with its own certificate.
+3. In each game, change the secret's **Domain** and the client's `url` to the new name, publish, and
+   restart the servers.
+4. Once the Ingestion screen shows only restarted servers, set `DOMAIN` to the new name alone and
+   run the command from step 2 again.
 
 ## 7. Updating
 
@@ -230,7 +241,7 @@ The API applies any new migrations when it starts.
 On the dashboard: **Ingestion & keys → Keys**, unlock with the admin key.
 
 - **Rotate the read key:** pick a grace period (both keys work during it), put the new key in
-  `.env` after that game's `slug=` in `OCULUS_READ_KEYS`, then
+  `.env` after that game's `slug=` in `ROCULUS_READ_KEYS`, then
   `docker compose --profile deploy up -d web` before the grace period ends.
 - **Rotate the ingest key:** see [roblox-integration.md](roblox-integration.md#rotating-the-ingest-key).
 - **Revoke:** immediate, for read and ingest keys.
@@ -256,7 +267,7 @@ sudo ls -l backups/
 **Keep copies off the VM.** A dump on the VM is lost with the VM. For example, from your computer:
 
 ```bash
-ssh ubuntu@<vm ip> 'sudo cat oculus/backups/oculus-2026-11-21T030000Z.dump' > oculus-2026-11-21.dump
+ssh ubuntu@<vm ip> 'sudo cat roculus/backups/oculus-2026-11-21T030000Z.dump' > oculus-2026-11-21.dump
 ```
 
 ### Restore drill (do this once now, and after big changes)
@@ -303,7 +314,7 @@ Then remove the copy: `docker compose exec db dropdb -U oculus oculus_restore`.
 
    While the API is down, game servers retry and then drop events (their queue holds 1,000), so
    keep this window short.
-4. Copy that dump into `oculus/backups/` on the new host (`mkdir -p backups` first), then:
+4. Copy that dump into `roculus/backups/` on the new host (`mkdir -p backups` first), then:
    `scripts/restore.sh <dump>` and the database swap from section 9 (step 2, without the stop/start).
 5. `docker compose --profile deploy up -d --build` on the new host.
 6. Change the DNS A record to the new IP. Caddy on the new host gets its own certificate once the
@@ -317,8 +328,8 @@ Then remove the copy: `docker compose exec db dropdb -U oculus oculus_restore`.
 | `curl` to the domain times out | a firewall layer: security list ingress (2a) or iptables order (2b) |
 | Caddy logs certificate errors | DNS not pointing at this VM yet, or port 80 blocked |
 | `caddy` keeps restarting | `docker compose --profile deploy logs caddy`: a missing `DOMAIN`, a bad `DASHBOARD_USER`, or a hash not in single quotes |
-| `web` keeps restarting | `docker compose --profile deploy logs web` says why: no read key yet (section 6), both `OCULUS_READ_KEYS` and `OCULUS_READ_KEY` set, or a malformed `slug=key` entry |
+| `web` keeps restarting | `docker compose --profile deploy logs web` says why: no read key yet (section 6), both `ROCULUS_READ_KEYS` and `ROCULUS_READ_KEY` set, or a malformed `slug=key` entry |
 | Dashboard loads but shows "Can't reach the API" | the read key in `.env` was revoked or expired: put the current one in and `up -d web` |
-| A game in the menu says "read key not working" | that game's key in `OCULUS_READ_KEYS` is mistyped, revoked or expired: put its current read key in and `up -d web` |
+| A game in the menu says "read key not working" | that game's key in `ROCULUS_READ_KEYS` is mistyped, revoked or expired: put its current read key in and `up -d web` |
 | Keys screen says the admin key "is for" another game | pick that game in the header menu first, or use the admin key of the game on screen |
 | Game servers' events don't arrive | the Ingestion & keys screen: refusals by reason, and which servers are sending |

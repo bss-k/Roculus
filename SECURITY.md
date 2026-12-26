@@ -19,7 +19,7 @@ Only the latest release gets fixes.
 - The API (`api/`): authentication, key scopes, rotation and expiry, rate limiting, validation,
   per-game isolation, the audit log
 - The deploy setup: `caddy/`, `docker-compose.yml`, the nginx config in `web/`
-- `roblox/OculusClient.luau`
+- `roblox/RoculusClient.luau`
 
 ## Out of scope
 

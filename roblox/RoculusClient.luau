@@ -1,22 +1,22 @@
 --!strict
 --[[
-	OculusClient: ships Remote-Guard violations from a game SERVER to the Oculus API.
+	RoculusClient: ships Remote-Guard violations from a game SERVER to the Roculus API.
 
 	Events are queued in memory and sent in batches every `flushInterval` seconds with
 	HttpService:RequestAsync. The API key comes from the Roblox Secrets Store and is only ever
 	placed in the Authorization header (Secrets can't be read as plain strings or put in a body).
 
 	    local Guard = require(ServerScriptService.RemoteGuard)
-	    local Oculus = require(ServerScriptService.OculusClient)
+	    local Roculus = require(ServerScriptService.RoculusClient)
 
-	    local oculus = Oculus.new({ url = "https://oculus.example.com/v1/events" })
-	    Guard.logger:addSink(oculus:sink())
+	    local roculus = Roculus.new({ url = "https://roculus.example.com/v1/events" })
+	    Guard.logger:addSink(roculus:sink())
 	    game:BindToClose(function()
-	    	oculus:close()
+	    	roculus:close()
 	    end)
 
 	Setup: enable Game Settings > Security > Allow HTTP Requests, and add a secret named
-	"OculusApiKey" (an ingest key from `npm run create-key`) for your experience.
+	"RoculusApiKey" (an ingest key from `npm run create-key`) for your experience.
 
 	Failure behaviour (never affects gameplay):
 	  - 2xx            -> batch done
@@ -49,7 +49,7 @@ export type Response = { Success: boolean, StatusCode: number, StatusMessage: st
 
 export type Options = {
 	url: string,
-	secretName: string?, -- default "OculusApiKey"
+	secretName: string?, -- default "RoculusApiKey"
 	flushInterval: number?, -- seconds, default 5
 	maxBatch: number?, -- events per request, default and max 100
 	maxBatchesPerFlush: number?, -- requests per flush, default 3 (stays under the API rate limit)
@@ -89,7 +89,7 @@ export type Client = {
 	queueSize: (self: Client) -> number,
 }
 
-local OculusClient = {}
+local RoculusClient = {}
 
 -- Truncates to `max` characters without splitting a multi-byte character, and replaces invalid
 -- UTF-8 (which JSONEncode would choke on). Details can contain exploiter-controlled text.
@@ -135,9 +135,9 @@ local function header(headers: { [string]: string }?, name: string): string?
 	return nil
 end
 
-function OculusClient.new(options: Options): Client
-	assert(RunService:IsServer(), "OculusClient must run on the server")
-	assert(type(options.url) == "string" and options.url ~= "", "OculusClient: options.url is required")
+function RoculusClient.new(options: Options): Client
+	assert(RunService:IsServer(), "RoculusClient must run on the server")
+	assert(type(options.url) == "string" and options.url ~= "", "RoculusClient: options.url is required")
 
 	local url = options.url
 	local flushInterval = options.flushInterval or 5
@@ -151,14 +151,14 @@ function OculusClient.new(options: Options): Client
 	local request = options.request or defaultRequest
 	local wait = options.wait or task.wait
 	local warnFn = options.warn or function(message: string)
-		warn("[Oculus] " .. message)
+		warn("[Roculus] " .. message)
 	end
 	local random = options.random or math.random
 
 	local authHeader = options.authHeader
 	local enabled = true
 	if authHeader == nil then
-		local ok, result = pcall(loadAuthHeader, options.secretName or "OculusApiKey")
+		local ok, result = pcall(loadAuthHeader, options.secretName or "RoculusApiKey")
 		if ok then
 			authHeader = result
 		else
@@ -251,7 +251,7 @@ function OculusClient.new(options: Options): Client
 	-- A Remote-Guard sink: Guard.logger:addSink(client:sink())
 	function client.sink(self: Client)
 		return {
-			name = "Oculus",
+			name = "Roculus",
 			write = function(events: { GuardEvent })
 				for _, event in events do
 					if event.kind == "violation" then
@@ -298,4 +298,4 @@ function OculusClient.new(options: Options): Client
 	return client
 end
 
-return OculusClient
+return RoculusClient

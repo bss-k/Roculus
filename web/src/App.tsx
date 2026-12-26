@@ -53,7 +53,7 @@ export function App() {
           <div className="skeleton" />
         ) : !current ? (
           <div className="banner">
-            No games are set up for this dashboard. Add a read key to <code className="mono">OCULUS_READ_KEYS</code> on
+            No games are set up for this dashboard. Add a read key to <code className="mono">ROCULUS_READ_KEYS</code> on
             the server.
           </div>
         ) : (
@@ -68,15 +68,7 @@ export function App() {
   );
 }
 
-// A dropdown when there are several games; with one, just its name (nothing to pick).
 function GamePicker({ games, current, onChange }: { games: Game[]; current: Game; onChange: (slug: string) => void }) {
-  if (games.length === 1) {
-    return (
-      <span className="game-name" title={current.info ? `Universe ${current.info.universeId}` : undefined}>
-        {gameLabel(current)}
-      </span>
-    );
-  }
   return (
     <label className="game-picker">
       <span className="sr-only">Game</span>

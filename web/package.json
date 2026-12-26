@@ -1,5 +1,5 @@
 {
-  "name": "@oculus/web",
+  "name": "@roculus/web",
   "private": true,
   "type": "module",
   "scripts": {

@@ -1,5 +1,5 @@
 /*
-  Load test for a running Oculus API. No extra dependencies: Node's built-in fetch.
+  Load test for a running Roculus API. No extra dependencies: Node's built-in fetch.
 
     ingest  `concurrency` workers post 100-event batches to POST /v1/events for `seconds`, then
             it prints throughput, latency percentiles of accepted batches, and every status seen.
@@ -8,8 +8,8 @@
             at that data volume.
 
   Keys come from the environment, so they stay out of shell history and the process list:
-    OCULUS_INGEST_KEY=... npm run loadtest -w api -- ingest --url https://oculus.example.com
-    OCULUS_READ_KEY=...   npm run loadtest -w api -- reads  --url https://oculus.example.com
+    ROCULUS_INGEST_KEY=... npm run loadtest -w api -- ingest --url https://roculus.example.com
+    ROCULUS_READ_KEY=...   npm run loadtest -w api -- reads  --url https://roculus.example.com
 
   Per-key rate limits still apply (ingest: 20 burst, 60/min), so against normal settings this
   mostly measures the limiter. To measure the server, start the API with higher INGEST_* and
@@ -81,7 +81,7 @@ const statusOf = (err: unknown) =>
   ((err as { cause?: { code?: string } }).cause?.code ?? "network error").toString();
 
 async function ingest() {
-  const authorization = `Bearer ${envKey("OCULUS_INGEST_KEY")}`;
+  const authorization = `Bearer ${envKey("ROCULUS_INGEST_KEY")}`;
   const seconds = Number(values.seconds);
   const concurrency = Number(values.concurrency);
   const accepted: number[] = [];
@@ -120,7 +120,7 @@ async function ingest() {
 }
 
 async function reads() {
-  const headers = { authorization: `Bearer ${envKey("OCULUS_READ_KEY")}` };
+  const headers = { authorization: `Bearer ${envKey("ROCULUS_READ_KEY")}` };
   const n = Number(values.requests);
   const get = async (path: string) => {
     const t0 = performance.now();

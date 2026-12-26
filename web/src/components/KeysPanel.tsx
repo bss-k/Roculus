@@ -443,15 +443,15 @@ function AuditList({ items }: { items: AuditRow[] }) {
   );
 }
 
-// Where the new read key goes on the server: this game's entry in OCULUS_READ_KEYS.
+// Where the new read key goes on the server: this game's entry in ROCULUS_READ_KEYS.
 function ReadKeySetting({ slug }: { slug: string }) {
   return (
     <>
-      <code className="mono">{slug}=</code> in <code className="mono">OCULUS_READ_KEYS</code>
+      <code className="mono">{slug}=</code> in <code className="mono">ROCULUS_READ_KEYS</code>
       {slug === "main" && (
         <>
           {" "}
-          (or <code className="mono">OCULUS_READ_KEY</code>, if your <code className="mono">.env</code> uses that)
+          (or <code className="mono">ROCULUS_READ_KEY</code>, if your <code className="mono">.env</code> uses that)
         </>
       )}
     </>
@@ -527,7 +527,7 @@ function NewKeyModal({ rotated, slug, onDone }: { rotated: RotatedKey; slug: str
         </p>
       ) : (
         <p>
-          Next: update the <code className="mono">OculusApiKey</code> secret in Creator Hub. Running servers pick it up when they
+          Next: update the <code className="mono">RoculusApiKey</code> secret in Creator Hub. Running servers pick it up when they
           restart.
         </p>
       )}

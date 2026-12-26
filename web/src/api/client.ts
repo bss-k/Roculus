@@ -123,7 +123,7 @@ const BASE = "/dash/v1";
 
 /*
   Which game the /dash/v1 calls are for. The browser only ever sends the game's slug (in
-  X-Oculus-Game); nginx in deploy, or the Vite proxy in dev, swaps it for that game's read key,
+  X-Roculus-Game); nginx in deploy, or the Vite proxy in dev, swaps it for that game's read key,
   so no read key reaches the browser. Set by the app before any screen mounts, and again when
   the game picker changes (which also remounts every screen, so nothing mixes two games).
 */
@@ -134,7 +134,7 @@ export function setRequestGame(slug: string) {
 
 async function getJsonFor<T>(game: string, path: string, signal?: AbortSignal): Promise<T> {
   // no-store: the same URL answers differently for each game, so never reuse a cached reply.
-  const res = await fetch(BASE + path, { signal, headers: { "x-oculus-game": game }, cache: "no-store" });
+  const res = await fetch(BASE + path, { signal, headers: { "x-roculus-game": game }, cache: "no-store" });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     throw new Error(body.message ?? `request failed (${res.status})`);
@@ -153,7 +153,7 @@ export interface GameInfo {
 }
 
 export const gamesApi = {
-  // The games this dashboard has read keys for: slugs only (written from OCULUS_READ_KEYS).
+  // The games this dashboard has read keys for: slugs only (written from ROCULUS_READ_KEYS).
   list: async (signal?: AbortSignal): Promise<string[]> => {
     const res = await fetch("/dash/games.json", { signal, cache: "no-store" });
     if (!res.ok) throw new Error(`couldn't load the game list (${res.status})`);
@@ -279,13 +279,13 @@ export class AdminError extends Error {
 
 /*
   Admin calls go to /dash/admin/*, which the Vite proxy (dev) and nginx (deploy) forward to the
-  API's /v1/admin/* without adding any key of their own. The key travels in X-Oculus-Admin-Key,
+  API's /v1/admin/* without adding any key of their own. The key travels in X-Roculus-Admin-Key,
   not Authorization, because on the deployed site Authorization already carries the browser's
   dashboard login (Caddy's basic auth); the proxy moves it into "Authorization: Bearer" for the API.
   The key itself only ever lives in the calling component's state.
 */
 async function adminJson<T>(adminKey: string, method: "GET" | "POST", path: string, body?: object): Promise<T> {
-  const headers: Record<string, string> = { "x-oculus-admin-key": adminKey };
+  const headers: Record<string, string> = { "x-roculus-admin-key": adminKey };
   if (body) headers["content-type"] = "application/json";
   const res = await fetch(`/dash/admin${path}`, {
     method,

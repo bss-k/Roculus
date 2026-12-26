@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /*
-  End-to-end smoke test for a running Oculus deploy. Node built-ins only (fetch, crypto).
+  End-to-end smoke test for a running Roculus deploy. Node built-ins only (fetch, crypto).
 
-    BASE_URL=https://oculus.example.com OCULUS_INGEST_KEY=... OCULUS_READ_KEY=... node scripts/smoke.mjs
+    BASE_URL=https://roculus.example.com ROCULUS_INGEST_KEY=... ROCULUS_READ_KEY=... node scripts/smoke.mjs
 
   1. posts one test event to /v1/events with the ingest key
   2. reads it back from /v1/violations with the read key
@@ -10,17 +10,17 @@
   4. over HTTPS, checks Caddy's security headers are present
   Exits 1 if anything fails.
 
-  The test event stays in the data (remote "OculusSmokeTest", player "OculusSmoke", shadow mode),
+  The test event stays in the data (remote "RoculusSmokeTest", player "RoculusSmoke", shadow mode),
   so it shows on the dashboard. That's the point: it proves the whole path works.
   For a local deploy with Caddy's own CA, also set NODE_EXTRA_CA_CERTS to its root.crt.
 */
 import { randomBytes, randomUUID } from "node:crypto";
 
 const base = (process.env.BASE_URL ?? "").replace(/\/$/, "");
-const ingestKey = process.env.OCULUS_INGEST_KEY ?? "";
-const readKey = process.env.OCULUS_READ_KEY ?? "";
+const ingestKey = process.env.ROCULUS_INGEST_KEY ?? "";
+const readKey = process.env.ROCULUS_READ_KEY ?? "";
 if (!base || !ingestKey || !readKey) {
-  console.error("set BASE_URL, OCULUS_INGEST_KEY and OCULUS_READ_KEY");
+  console.error("set BASE_URL, ROCULUS_INGEST_KEY and ROCULUS_READ_KEY");
   process.exit(2);
 }
 
@@ -56,10 +56,10 @@ try {
       events: [
         {
           timestamp: Date.now(),
-          serverId: "oculus-smoke",
+          serverId: "roculus-smoke",
           playerId: 1,
-          playerName: "OculusSmoke",
-          remote: "OculusSmokeTest",
+          playerName: "RoculusSmoke",
+          remote: "RoculusSmokeTest",
           rule: "SmokeTest",
           detail: marker,
           mode: "shadow",
@@ -74,7 +74,7 @@ try {
   let lastStatus = 0;
   for (let attempt = 0; attempt < 5 && !found; attempt++) {
     if (attempt) await new Promise((r) => setTimeout(r, 1000));
-    const read = await request("/v1/violations?remote=OculusSmokeTest&limit=20", { key: readKey });
+    const read = await request("/v1/violations?remote=RoculusSmokeTest&limit=20", { key: readKey });
     lastStatus = read.status;
     found = read.status === 200 && Boolean(read.json?.items?.some((v) => v.detail === marker));
   }

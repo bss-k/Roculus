@@ -15,7 +15,7 @@ export interface Game {
   error?: string;
 }
 
-const STORAGE_KEY = "oculus.game";
+const STORAGE_KEY = "roculus.game";
 
 function remembered(): string | null {
   try {

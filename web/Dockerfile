@@ -9,7 +9,7 @@ RUN npm ci -w web
 COPY web ./web
 RUN npm run build -w web
 
-# Static files served by nginx. The read keys (OCULUS_READ_KEYS) are written into nginx's
+# Static files served by nginx. The read keys (ROCULUS_READ_KEYS) are written into nginx's
 # config at startup by render-read-keys.sh, so they stay on the server and never appear in
 # the JS bundle.
 FROM nginx:1.27-alpine

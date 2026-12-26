@@ -2,6 +2,20 @@
 
 All notable changes to this project. Versions follow [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+### Changed
+- Renamed from Oculus to Roculus everywhere people see it: the Roblox module is `RoculusClient.luau`, its
+  default secret name is `RoculusApiKey`, and the `.env` settings are `ROCULUS_READ_KEYS` / `ROCULUS_READ_KEY`.
+- The game menu is always shown, even with one game.
+
+### Upgrading
+- An existing `.env` keeps working: the `OCULUS_READ_KEYS` / `OCULUS_READ_KEY` names are still read.
+- Keep the server's project folder name: Docker Compose names the database volume after it.
+- The database and backup files keep the name `oculus`, so existing data and backups still work.
+- A game that updates to `RoculusClient.luau` needs a `RoculusApiKey` secret, or its current secret's
+  name passed as `secretName`.
+
 ## [1.0.0] - 2026-11-23
 
 First release: ingest, dashboard, key management and a production deploy setup.
