@@ -5,6 +5,7 @@ import { createTokenBucket } from "./lib/tokenBucket.js";
 import { registerErrorHandler } from "./plugins/errorHandler.js";
 import { createGameRegistry, fetchRobloxName, type FetchGameName } from "./repo/games.js";
 import { adminRoutes } from "./routes/admin.js";
+import { authRoutes } from "./routes/auth.js";
 import { gameRoutes } from "./routes/game.js";
 import { ingestRoutes } from "./routes/ingest.js";
 import { ingestionRoutes } from "./routes/ingestion.js";
@@ -49,6 +50,11 @@ export function buildServer({ config, db, logger = true, fetchGameName = fetchRo
     refillPerSecond: perSecond(config.ADMIN_PER_MINUTE),
   });
 
+  const loginBucket = createTokenBucket({
+    capacity: config.LOGIN_BURST,
+    refillPerSecond: perSecond(config.LOGIN_PER_MINUTE),
+  });
+
   const registerGame = createGameRegistry(db, fetchGameName, (err) => app.log.warn({ err }, "couldn't fetch a game's name"));
 
   app.get("/healthz", async () => ({ ok: true }));
@@ -59,6 +65,7 @@ export function buildServer({ config, db, logger = true, fetchGameName = fetchRo
   app.register(remotesRoutes(db, readBucket));
   app.register(ingestionRoutes(db, readBucket));
   app.register(adminRoutes(db, adminBucket));
+  app.register(authRoutes(db, config, loginBucket));
 
   return app;
 }

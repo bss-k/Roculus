@@ -37,8 +37,7 @@ server {
 
   # Key management: the admin key comes from the person using the dashboard, in
   # X-Roculus-Admin-Key, and is passed through as "Authorization: Bearer". No key is ever added
-  # here. Overwriting Authorization also drops the browser's dashboard login (Caddy's basic
-  # auth), which the API has no use for.
+  # here. Caddy has already refused anyone whose account can only view.
   location /dash/admin/ {
     limit_except GET POST { deny all; }
     if ($admin_uri = "") { return 400; }

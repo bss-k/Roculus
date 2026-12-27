@@ -16,7 +16,7 @@ export function testDb(): Db {
 }
 
 export async function resetDb(db: Db): Promise<void> {
-  await db.query("TRUNCATE games, api_keys, events, rejected_requests, admin_audit RESTART IDENTITY CASCADE");
+  await db.query("TRUNCATE games, api_keys, events, rejected_requests, admin_audit, users, sessions, account_audit RESTART IDENTITY CASCADE");
 }
 
 export function testApp(

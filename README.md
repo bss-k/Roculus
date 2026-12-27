@@ -24,12 +24,12 @@ flowchart LR
   OC -- "HTTPS POST /v1/events<br/>Bearer ingest key · ≤100 events" --> CADDY
 
   subgraph Server["Oracle Cloud VM (Docker Compose)"]
-    CADDY["Caddy · the only public ports<br/>TLS · security headers · 128 KiB cap<br/>dashboard login (basic auth)"]
+    CADDY["Caddy · the only public ports<br/>TLS · security headers · 128 KiB cap<br/>asks the API who is signed in"]
     API["API · Fastify + Zod<br/>auth → rate limit → size → schema"]
-    DB[("Postgres (localhost only)<br/>games · api_keys · events<br/>rejected_requests · admin_audit")]
+    DB[("Postgres (localhost only)<br/>games · api_keys · events<br/>rejected_requests · admin_audit<br/>users · sessions · account_audit")]
     WEB["nginx<br/>static dashboard + /dash proxies"]
     BK["backup<br/>nightly pg_dump -Fc · 7 days"]
-    CADDY -- "/v1/*" --> API
+    CADDY -- "/v1/*, /auth/*" --> API
     CADDY -- "everything else, after login" --> WEB
     API --> DB
     WEB -- "/dash/v1 → GET /v1/* + the chosen game's read key (added by nginx)" --> API
@@ -55,8 +55,8 @@ any refusal → one rejected_requests row (reason, key if known, ip, route, deta
 | Folder | What's in it |
 | --- | --- |
 | `api/` | Node + TypeScript + Fastify API, SQL migrations, key, seed and load-test scripts, Vitest tests |
-| `web/` | React + TypeScript + Vite dashboard (Overview, Violations, Players, Remotes, Ingestion & keys) |
-| `caddy/` | Deploy entry point: HTTPS, security headers, the dashboard login |
+| `web/` | React + TypeScript + Vite dashboard (Overview, Violations, Players, Remotes, Ingestion & keys, People) and the login page |
+| `caddy/` | Deploy entry point: HTTPS, security headers, who may open the dashboard |
 | `scripts/` | `dev.mjs`, `smoke.mjs` (end-to-end check of a deploy), `backup.sh`, `restore.sh` |
 | `roblox/` | `Roculus.luau`, the module a game requires, and `RoculusClient.luau` inside it, which ships events |
 | `docs/` | [Deploying on Oracle Cloud](docs/deploy-oracle.md), [connecting a Roblox game](docs/roblox-integration.md) |
@@ -96,9 +96,9 @@ and admin keys (`create-key --game "..." --universe <id>`); those only ever work
 
 | `category` | Shown as | For |
 | --- | --- | --- |
-| `remote` | Malicious remote call | a call that broke a rule; `remote` is required |
-| `movement` | Possible movement hack | moving too far or too fast, flying, noclip |
-| `combat` | Possible combat hack | hits from too far, impossible attack rates |
+| `remote` | Remote exploit | a call that broke a rule; `remote` is required |
+| `movement` | Movement hack | moving too far or too fast, flying, noclip |
+| `combat` | Combat hack | hits from too far, impossible attack rates |
 | `other` | Other | anything else your anti-cheat measures |
 
 Only events with a `remote` appear on the Remotes screens. Events without a category (older clients)
@@ -112,7 +112,13 @@ but the API is on the public internet, so anyone can try. Each defense covers on
 | Threat | Defense | Where |
 | --- | --- | --- |
 | Keys or dashboard data read off the network | HTTPS for everything: Caddy terminates TLS with automatic Let's Encrypt certificates, redirects HTTP, and sends HSTS | `caddy/Caddyfile` |
-| Strangers open the dashboard | Login (HTTP basic auth over HTTPS) on every dashboard page and `/dash` call; only a bcrypt hash of the password is in `.env` | `caddy/Caddyfile`, `caddy/start.sh` |
+| Strangers open the dashboard | Caddy asks the API about every dashboard page and `/dash` call before serving it; without a valid session it answers with the login page or a 401 | `caddy/Caddyfile`, `routes/auth.ts` |
+| Someone guesses a password | 10 tries, then 6 a minute, per IP address; passwords people choose have at least 12 characters, generated ones 128 random bits; an unknown name and a wrong password get the same answer | `routes/auth.ts`, `lib/passwords.ts` |
+| Database leak exposes passwords or signed-in sessions | bcrypt hashes for passwords, SHA-256 hashes for session tokens | `repo/accounts.ts` |
+| A session cookie is stolen or sent by another site | `HttpOnly` (scripts can't read it), `Secure`, `SameSite=Lax`; ends after 7 days, on sign-out, or when the password changes | `routes/auth.ts` |
+| Someone does more than they should | Three levels, read from the database on every request: viewers can't reach `/dash/admin`, only owners can manage people | `routes/auth.ts` |
+| Nobody is left who can manage people | You can't change your own level or remove yourself, and owner changes take turns under a lock, so there is always an owner. A forgotten password is reset on the server with `reset-password` | `repo/accounts.ts` |
+| Account changes go unnoticed | Sign-ins, failed ones, and every change to a person write an `account_audit` row (no screen for it yet) | `repo/accounts.ts` |
 | The dashboard framed by another site, content-type sniffing, leaking URLs in `Referer` | `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`; no `Server` header | `caddy/Caddyfile` |
 | Someone skips Caddy and talks to the API or nginx directly | Only Caddy publishes ports; the API, nginx and Postgres are reachable only inside the compose network (Postgres also on the VM's loopback) | `docker-compose.yml` |
 | A client fakes its IP in `X-Forwarded-For` to dodge the rejection-log cap | Caddy replaces the header with the real client IP; the API trusts it (`TRUST_PROXY`) only because nothing else can reach the API | `docker-compose.yml` |
@@ -138,13 +144,10 @@ but the API is on the public internet, so anyone can try. Each defense covers on
 **Why no HMAC request signing:** Roblox Secrets can only be placed in URLs or headers, never
 used to compute a signature over the body, so the key is sent as a bearer token.
 
-**Why the admin key isn't sent as `Authorization` by the browser:** on the deployed site that
-header already carries the dashboard login (basic auth), so the browser sends the admin key as
-`X-Roculus-Admin-Key` and the `/dash/admin` proxy turns it into `Authorization: Bearer` for the API.
-
 **Known limits:**
-- The dashboard login is one shared username and password, not per-person accounts, and
-  failed logins aren't rate limited (each guess costs a bcrypt check). Use a long random password.
+- Any site on a subdomain of the login domain receives the session cookie, so only point subdomains
+  of it at servers you trust.
+- There is no two-factor sign-in and no password reset by email.
 - The admin key is typed into the browser. Script injection into the dashboard (none is known)
   could read it while unlocked; lock the screen when you're done.
 - Rate limits are kept in memory, so they're per instance. That's correct for one VM, but
@@ -189,6 +192,9 @@ request, which no index can seek on; the violations list keeps keyset paging. A 
 `.` or `..` can't be opened by path (URL parsers drop dot segments), but still shows in lists and
 timelines.
 
+The login page and the dashboard use `/auth/*`, with the session cookie instead of a key: `login`, `logout`,
+`me`, `password` (your own), and for owners `people`. Caddy uses `/auth/check`. See `routes/auth.ts`.
+
 Every admin response is sent `Cache-Control: no-store`, and every admin action writes one
 `admin_audit` row in the same transaction as the change.
 
@@ -216,7 +222,7 @@ Full guide, from an empty Oracle account to a smoke-tested deploy, with backups,
 moving hosts: [docs/deploy-oracle.md](docs/deploy-oracle.md). In short:
 
 ```bash
-cp .env.example .env    # POSTGRES_PASSWORD, DOMAIN, DASHBOARD_USER, DASHBOARD_PASSWORD_HASH (single quotes)
+cp .env.example .env    # POSTGRES_PASSWORD, DOMAIN, LOGIN_DOMAIN, DASHBOARD_USER, DASHBOARD_PASSWORD_HASH (single quotes)
 docker compose --profile deploy up -d --build
 # first boot stops at the dashboard (no key yet): create the two shared keys
 docker compose --profile deploy exec api node dist/bin/create-key.js --all-games --scope read     # .env: ROCULUS_DASHBOARD_KEY=<key>
@@ -232,10 +238,10 @@ nightly into `./backups`.
 
 ## Tests
 
-231 API tests (Vitest, against a real Postgres via `app.inject()`, no network):
+248 API tests (Vitest, against a real Postgres via `app.inject()`, no network):
 validation (11 bad-payload cases, malformed JSON, prototype pollution), auth (missing, malformed,
 unknown, revoked, expired, wrong-scope keys), payload size, per-key rate limiting, rejection-log
-flood cap, and every query endpoint (24h window, per-game isolation, rule filter, cursor paging
+flood cap, accounts (sign-in, permission levels, sessions, always one owner), and every query endpoint (24h window, per-game isolation, rule filter, cursor paging
 with no gaps or duplicates).
 
 The Players and Remotes endpoints add: events just inside vs just outside each window (1h, 24h, 7d),

@@ -12,6 +12,7 @@ import { KpiCard } from "../components/KpiCard";
 import { Empty, Panel } from "../components/Panel";
 import { ServersTable } from "../components/ServersTable";
 import { WindowSelect } from "../components/WindowSelect";
+import { useMe } from "../hooks/useMe";
 import { usePolling } from "../hooks/usePolling";
 import { formatNumber } from "../lib/format";
 import { chartLabels, windowLong } from "../lib/windows";
@@ -19,6 +20,7 @@ import { chartLabels, windowLong } from "../lib/windows";
 const POLL_MS = 15_000;
 
 export function Ingestion() {
+  const me = useMe();
   const [windowId, setWindowId] = useState<WindowId>("24h");
   const overview = usePolling((s) => ingestionApi.overview(windowId, s), POLL_MS, windowId);
   const servers = usePolling((s) => ingestionApi.servers(windowId, s), POLL_MS, windowId);
@@ -113,7 +115,7 @@ export function Ingestion() {
         <h1 className="page-title">Keys</h1>
       </div>
       <div className="keys-stack">
-        <KeysPanel />
+        {me?.role !== "viewer" && <KeysPanel />}
       </div>
     </>
   );

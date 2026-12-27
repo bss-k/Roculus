@@ -1,16 +1,20 @@
 # The deploy's only public entry point. Caddy terminates TLS: it gets and renews the HTTPS
-# certificate for {$DOMAIN} from Let's Encrypt (or uses its own local CA when DOMAIN is
-# localhost), decrypts each request, and passes it on as plain HTTP inside the compose network.
-{$DOMAIN} {
+# certificates from Let's Encrypt (or uses its own local CA for names under localhost), decrypts
+# each request, and passes it on as plain HTTP inside the compose network.
+#
+#   {$LOGIN_DOMAIN}  pengo.cc: the login page
+#   {$DOMAIN}        roculus.pengo.cc: the dashboard behind that login, and the API for game servers
+
+(common) {
 	# Sent on every response, whichever service answered.
 	header {
 		# Browsers only use HTTPS for this site from now on (a year), even if someone types http://.
 		Strict-Transport-Security "max-age=31536000"
 		# Use the Content-Type as given; never guess (stops a JSON reply being run as a script).
 		X-Content-Type-Options "nosniff"
-		# The dashboard can't be shown inside another site's frame (clickjacking).
+		# The site can't be shown inside another site's frame (clickjacking).
 		X-Frame-Options "DENY"
-		# Don't tell other sites which dashboard page a link was clicked on.
+		# Don't tell other sites which page a link was clicked on.
 		Referrer-Policy "no-referrer"
 		# Don't advertise what's running.
 		-Server
@@ -22,17 +26,40 @@
 		max_size 128KiB
 	}
 
+	# Signing in and out, and managing people. The API checks the session cookie itself.
+	handle /auth/* {
+		reverse_proxy api:3000
+	}
+}
+
+{$LOGIN_DOMAIN} {
+	import common
+
+	# The login page's own scripts, styles and fonts.
+	handle /assets/* {
+		reverse_proxy web:80
+	}
+	handle {
+		rewrite * /login.html
+		reverse_proxy web:80
+	}
+}
+
+{$DOMAIN} {
+	import common
+
 	# Game servers and other API clients. Every /v1 endpoint checks its own API key.
 	handle /v1/* {
 		reverse_proxy api:3000
 	}
 
-	# The dashboard (including its /dash/* API calls) is for people, so it needs a login. The
-	# browser resends these credentials with every request; nginx behind this adds the chosen
-	# game's read key for /dash/v1, and passes a typed-in admin key through for /dash/admin.
+	# The dashboard (including its /dash/* API calls) is for signed-in people. Caddy asks the API
+	# about every request first: a 2xx lets it through, anything else (a redirect to the login
+	# page, a 401 or a 403) is the browser's answer. nginx behind this adds the dashboard's read
+	# key for /dash/v1, and passes a typed-in admin key through for /dash/admin.
 	handle {
-		basic_auth {
-			{$DASHBOARD_USER} {$DASHBOARD_PASSWORD_HASH}
+		forward_auth api:3000 {
+			uri /auth/check
 		}
 		reverse_proxy web:80
 	}

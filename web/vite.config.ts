@@ -15,10 +15,14 @@ export default defineConfig(({ mode }) => {
   if (!key) console.warn("No ROCULUS_DASHBOARD_KEY in web/.env.local: run `npm run setup` to create the demo games.");
   return {
     plugins: [react()],
+    // Two pages: the dashboard, and the login page served at pengo.cc.
+    build: { rolldownOptions: { input: ["index.html", "login.html"] } },
     server: {
       port: 5173,
       // Listed before /dash: the first matching prefix wins.
       proxy: {
+        // Dev has no login in front of the dashboard; open /login.html to try it.
+        "/auth": { target },
         "/dash/admin": {
           target,
           rewrite: (path) => path.replace(/^\/dash\/admin/, "/v1/admin"),

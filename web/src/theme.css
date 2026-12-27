@@ -46,7 +46,8 @@ h2 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; colo
 .topbar-start { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 36px; min-width: 0; }
 .brand { display: flex; align-items: center; gap: 9px; font-size: 19px; font-weight: 800; letter-spacing: -0.02em; }
 .brand-mark { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 3px solid var(--text); box-shadow: inset 0 0 0 3px var(--bg), inset 0 0 0 8px var(--red); }
-.game-picker select { max-width: 260px; text-overflow: ellipsis; }
+/* A fixed starting width, so a long game name is cut short instead of pushing this onto its own row. */
+.topbar-end { flex: 1 1 200px; display: flex; align-items: center; justify-content: flex-end; gap: 12px; min-width: 0; }
 nav { display: flex; flex-wrap: wrap; gap: 0 26px; }
 .tab { position: relative; background: none; border: 0; padding: 21px 0 19px; color: var(--muted); font: inherit; font-size: 14.5px; font-weight: 600; cursor: pointer; transition: color 0.2s ease; }
 .tab:hover, .tab-active { color: var(--text); }
@@ -155,6 +156,20 @@ select { background: var(--panel); color: var(--text); border: 1px solid var(--b
 .btn-ghost { background: none; color: var(--text); border: 1px solid var(--border); }
 .btn-ghost:hover:not(:disabled) { background: var(--panel); }
 
+/* Drop-down */
+.dropdown { position: relative; min-width: 0; font-size: 14px; font-weight: 600; }
+.dropdown-button { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; max-width: 220px; min-height: 38px; padding: 7px 12px; background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 10px; font: inherit; cursor: pointer; transition: background-color 0.2s ease, border-color 0.2s ease; }
+.dropdown-button:hover:not(:disabled), .dropdown-button[aria-expanded="true"] { background: var(--panel-2); border-color: #3a3e44; }
+.dropdown-button:disabled { opacity: 0.55; cursor: default; }
+.dropdown-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dropdown-arrow { flex: none; color: var(--muted); transition: transform 0.2s var(--ease); }
+[aria-expanded="true"] > .dropdown-arrow { transform: rotate(180deg); }
+.dropdown-list { position: absolute; z-index: 40; top: calc(100% + 6px); min-width: 100%; width: max-content; max-width: min(320px, calc(100vw - 32px)); max-height: 320px; overflow-y: auto; margin: 0; padding: 5px; list-style: none; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45); animation: drop-in 0.16s var(--ease); }
+.dropdown-option { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 9px 10px; border-radius: 8px; color: var(--soft); cursor: pointer; }
+.dropdown-option.is-active { background: #33373c; color: var(--text); }
+.dropdown-option svg { flex: none; color: var(--blue); }
+@keyframes drop-in { from { opacity: 0; transform: translateY(-6px); } }
+
 /* Tables */
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; }
@@ -258,6 +273,29 @@ td.remote-name { min-width: 140px; max-width: 240px; overflow-wrap: anywhere; }
 .banner code { color: inherit; }
 .audit li { align-items: center; }
 
+/* Accounts */
+.account-button { flex: none; padding: 0; background: none; border: 0; border-radius: 50%; font: inherit; cursor: pointer; }
+.account-avatar { width: 36px; height: 36px; font-size: 12.5px; transition: background-color 0.2s ease, color 0.2s ease; }
+.account-button:hover .account-avatar { background: #3a3e44; color: var(--text); }
+.field { display: flex; flex-direction: column; gap: 6px; color: var(--muted); font-size: 13.5px; font-weight: 600; }
+.field .search { width: 100%; padding: 10px 12px; font-size: 15px; font-weight: 500; }
+.account-form { display: flex; flex-direction: column; gap: 14px; }
+.account-form p { margin: 0; }
+.account-form .btn { align-self: flex-start; }
+.role-notes { display: grid; grid-template-columns: auto 1fr; gap: 2px 14px; margin: 14px 0 8px; font-size: 13.5px; color: var(--muted); }
+.role-notes dt { font-weight: 600; color: var(--soft); }
+.role-notes dd { margin: 0; }
+.people-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.people-actions .btn-small { margin-left: 0; }
+
+/* Login page (pengo.cc) */
+.login { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; }
+.login-card { width: min(380px, 100%); display: flex; flex-direction: column; gap: 18px; padding: 32px; background: var(--panel); border: 1px solid var(--border); border-radius: 18px; animation: rise 0.6s var(--ease) both; }
+.login-brand { font-size: 30px; line-height: 1; font-weight: 800; letter-spacing: -0.035em; }
+.login-title { margin: -6px 0 6px; font-size: 15px; font-weight: 500; color: var(--muted); }
+.login-card .btn { padding: 11px 16px; font-size: 15px; }
+.login-card .error-text { margin: 0; }
+
 /* Modal */
 .modal-root { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: rgba(8, 9, 10, 0.6); animation: fade-in 0.2s ease-out; }
 .modal { position: relative; width: min(520px, 100%); background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; box-shadow: 0 20px 56px rgba(0, 0, 0, 0.45); outline: none; animation: pop-in 0.28s var(--ease); }
@@ -275,7 +313,12 @@ td.remote-name { min-width: 140px; max-width: 240px; overflow-wrap: anywhere; }
 
 @media (max-width: 760px) {
   .topbar-inner { padding: 0 16px; }
-  nav { flex-wrap: nowrap; overflow-x: auto; flex: 1 1 100%; gap: 0 22px; }
+  /* Logo, game and account on one row, then the screens on a row that scrolls sideways. */
+  .topbar-inner { flex-wrap: wrap; padding-top: 12px; }
+  .topbar-start { display: contents; }
+  .topbar-end { flex-basis: 150px; }
+  nav { order: 1; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; flex: 1 1 100%; gap: 0 22px; }
+  .tab-line { bottom: 0; }
   .tab { white-space: nowrap; padding: 14px 0 12px; }
   .content { padding: 32px 16px 56px; gap: 44px; }
   .summary-title { font-size: 30px; }
@@ -283,5 +326,5 @@ td.remote-name { min-width: 140px; max-width: 240px; overflow-wrap: anywhere; }
   .grid-overview { grid-template-columns: 1fr; }
   .span-2, .span-3 { grid-column: auto; }
   .feed li { grid-template-columns: auto minmax(0, 1fr); }
-  .feed-meta { grid-column: 2; }
+  .feed-meta, .people-actions { grid-column: 2; }
 }

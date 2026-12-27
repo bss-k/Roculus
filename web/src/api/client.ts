@@ -141,12 +141,18 @@ export function setRequestGame(universeId: number) {
   requestGame = universeId;
 }
 
+// The session ended (expired, or an owner removed the account): reloading lands on the login page.
+function leaveIfSignedOut(body: { error?: string }) {
+  if (body.error === "signed_out") location.reload();
+}
+
 async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
   const headers: Record<string, string> = requestGame === undefined ? {} : { "x-roculus-game": String(requestGame) };
   // no-store: the same URL answers differently for each game, so never reuse a cached reply.
   const res = await fetch(BASE + path, { signal, headers, cache: "no-store" });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
+    leaveIfSignedOut(body);
     throw new Error(body.message ?? `request failed (${res.status})`);
   }
   return res.json() as Promise<T>;
@@ -273,9 +279,8 @@ export class AdminError extends Error {
 
 /*
   Admin calls go to /dash/admin/*, which the Vite proxy (dev) and nginx (deploy) forward to the
-  API's /v1/admin/* without adding any key of their own. The key travels in X-Roculus-Admin-Key,
-  not Authorization, because on the deployed site Authorization already carries the browser's
-  dashboard login (Caddy's basic auth); the proxy moves it into "Authorization: Bearer" for the API.
+  API's /v1/admin/* without adding any key of their own. The key travels in X-Roculus-Admin-Key;
+  the proxy moves it into "Authorization: Bearer" for the API.
   The key itself only ever lives in the calling component's state.
 */
 async function adminJson<T>(adminKey: string, method: "GET" | "POST", path: string, body?: object): Promise<T> {
@@ -288,7 +293,10 @@ async function adminJson<T>(adminKey: string, method: "GET" | "POST", path: stri
     cache: "no-store",
   });
   const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw new AdminError(res.status, json.error, json.message ?? `request failed (${res.status})`, json.hint);
+  if (!res.ok) {
+    leaveIfSignedOut(json);
+    throw new AdminError(res.status, json.error, json.message ?? `request failed (${res.status})`, json.hint);
+  }
   return json as T;
 }
 

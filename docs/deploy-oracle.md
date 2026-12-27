@@ -4,12 +4,13 @@ This takes you from an empty Oracle Cloud account to Roculus running at `https:/
 with game servers posting to `https://<your domain>/v1/events` and the dashboard behind a login.
 
 Every command after "Install Docker" was run end to end on a local copy of this deploy
-(`DOMAIN=localhost`, Caddy's internal CA) before this guide was written. The Oracle-specific steps
+(`LOGIN_DOMAIN=pengo.localhost`, `DOMAIN=roculus.pengo.localhost`, Caddy's internal CA) before this guide was written. The Oracle-specific steps
 (console, security list, iptables, DNS) can only be checked on a real VM: follow them, then test
 from outside as described.
 
 ```
 Internet ──► Caddy :80/:443 (TLS, security headers, body limit)
+               ├─ login domain ──► the login page
                ├─ /v1/*        ──► api:3000   (game servers and API clients; API keys)
                └─ everything else ─ login ─► web:80 (nginx: dashboard, /dash proxies) ──► api:3000
              api ──► db (Postgres, localhost only) ◄── backup (nightly pg_dump into ./backups)
@@ -97,7 +98,10 @@ your own computer:
 dig +short roculus.example.com
 ```
 
-If you ever recreate the VM, its public IP changes: update the record.
+Add a second A record, to the same IP, for its parent name (`example.com`): that is where the login page
+lives. Point other subdomains of it only at servers you trust: they receive the login cookie too.
+
+If you ever recreate the VM, its public IP changes: update both records.
 
 ## 5. Configure
 
@@ -111,9 +115,10 @@ Fill in `.env` (it's git-ignored; never commit it):
 | Variable | What to put |
 | --- | --- |
 | `POSTGRES_PASSWORD` | a long random value: `openssl rand -hex 24` |
-| `DOMAIN` | the DNS name from step 4 |
-| `DASHBOARD_USER` | the dashboard login name (letters, digits, `.`, `_`, `-`) |
-| `DASHBOARD_PASSWORD_HASH` | a bcrypt hash of the dashboard password, **in single quotes** (see below) |
+| `DOMAIN` | the dashboard's DNS name from step 4: `roculus.example.com` |
+| `LOGIN_DOMAIN` | the login page's DNS name, its parent: `example.com` |
+| `DASHBOARD_USER` | your username, for the first account (letters, digits, `.`, `_`, `-`) |
+| `DASHBOARD_PASSWORD_HASH` | a bcrypt hash of your password, **in single quotes** (see below) |
 | `ROCULUS_DASHBOARD_KEY` | leave empty for now: created in step 6 |
 | `BACKUP_HOUR_UTC`, `BACKUP_KEEP_DAYS` | optional; default 3 (03:00 UTC) and 7 |
 
@@ -125,7 +130,10 @@ docker run --rm -it caddy:2-alpine caddy hash-password
 
 Paste the output into `.env` **between single quotes**:
 `DASHBOARD_PASSWORD_HASH='$2a$14$...'`. Without them, compose reads each `$...` as a variable and
-the hash is mangled; Caddy's container then refuses to start and says so.
+the hash is mangled; the API then can't make the first account and logs why.
+
+These two only create the first account, an **owner**. After that, add people and change passwords in the
+dashboard. Forgot yours? `docker compose --profile deploy exec api node dist/bin/reset-password.js <username>`.
 
 ## 6. First boot
 
@@ -161,7 +169,8 @@ certificate within a minute or so; `docker compose --profile deploy logs caddy` 
 
 ```bash
 curl -I http://roculus.example.com/            # expect 308, redirecting to https://
-curl -I https://roculus.example.com/           # expect 401: the dashboard wants its login
+curl -I https://example.com/                   # expect 200: the login page
+curl -I https://roculus.example.com/v1/games   # expect 401: the API wants a key
 ```
 
 Then run the smoke test. It needs Node 20+; on the VM itself, run it in a container:
@@ -175,7 +184,7 @@ docker run --rm -v "$PWD/scripts:/scripts:ro" \
 It posts one test event (remote `RoculusSmokeTest`, player `RoculusSmoke`, shadow mode), reads it
 back, checks that a made-up key is refused and that Caddy's security headers are present, and
 exits non-zero if anything fails. The test event stays visible on the dashboard. Finally, open
-`https://roculus.example.com/` in a browser and log in.
+`https://example.com/` in a browser and sign in.
 
 ### More than one game
 
@@ -205,6 +214,10 @@ docker compose --profile deploy up -d --build
 ```
 
 The API applies any new migrations when it starts.
+
+**From a version with the browser's login pop-up:** before the commands above, add an A record for the login
+domain (section 4), wait until `dig +short example.com` shows the VM's IP, and add `LOGIN_DOMAIN=example.com` to
+`.env`. Your username and password stay the same: they become the first account.
 
 **From a version that used `ROCULUS_READ_KEYS`:** the dashboard now needs `ROCULUS_DASHBOARD_KEY`. Update
 the API first, so the dashboard never goes down:
@@ -315,7 +328,8 @@ Then remove the copy: `docker compose exec db dropdb -U oculus oculus_restore`.
 | --- | --- |
 | `curl` to the domain times out | a firewall layer: security list ingress (2a) or iptables order (2b) |
 | Caddy logs certificate errors | DNS not pointing at this VM yet, or port 80 blocked |
-| `caddy` keeps restarting | `docker compose --profile deploy logs caddy`: a missing `DOMAIN`, a bad `DASHBOARD_USER`, or a hash not in single quotes |
+| `caddy` keeps restarting | `docker compose --profile deploy logs caddy`: a missing `LOGIN_DOMAIN` or `DOMAIN`, or a `DOMAIN` that isn't a subdomain of `LOGIN_DOMAIN` |
+| Your login doesn't work after a first install | `docker compose --profile deploy logs api`: the hash isn't in single quotes, so no account was made |
 | `web` keeps restarting | `docker compose --profile deploy logs web` says why: `ROCULUS_DASHBOARD_KEY` is missing or malformed (section 6) |
 | Dashboard loads but shows "Can't reach the API" | the read key in `.env` was revoked or expired: put the current one in and `up -d web` |
 | "Couldn't load the list of games" | `ROCULUS_DASHBOARD_KEY` is mistyped, expired, or a single game's key: create a new one with `--all-games --scope read` (section 8) |

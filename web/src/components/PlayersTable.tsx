@@ -1,5 +1,6 @@
 import type { MouseEvent } from "react";
 import type { PlayerRow } from "../api/client";
+import { ruleLabel } from "../lib/categories";
 import { formatDateTime, formatNumber, timeAgo } from "../lib/format";
 
 interface PlayersTableProps {
@@ -54,7 +55,7 @@ export function PlayersTable({ rows, updating, onOpen }: PlayersTableProps) {
                 <span className="chips">
                   {p.rules.map((rule) => (
                     <span key={rule} className="chip">
-                      {rule}
+                      {ruleLabel(rule)}
                     </span>
                   ))}
                 </span>

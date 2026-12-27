@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { api, type WindowId } from "../api/client";
 import { usePolling } from "../hooks/usePolling";
+import { ruleLabel } from "../lib/categories";
 import { timeAgo } from "../lib/format";
 import { chartLabels, windowLong } from "../lib/windows";
 import { BucketChart } from "./BucketChart";
@@ -76,7 +77,7 @@ export function RemoteDrawer({ remote, initialWindow, onClose, onOpenPlayer }: R
       <div className={updating ? "drawer-grid is-updating" : "drawer-grid"}>
         <Panel title="Rules">
           {d ? (
-            <CountList items={d.byRule.map((x) => ({ key: x.rule, label: x.rule, count: x.count }))} empty={nothing} />
+            <CountList items={d.byRule.map((x) => ({ key: x.rule, label: ruleLabel(x.rule), count: x.count }))} empty={nothing} />
           ) : (
             !detail.error && <div className="skeleton skeleton-short" />
           )}

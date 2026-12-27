@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { api, type WindowId } from "../api/client";
 import { usePolling } from "../hooks/usePolling";
-import { CATEGORY_LABELS } from "../lib/categories";
+import { CATEGORY_LABELS, ruleLabel } from "../lib/categories";
 import { formatDay, formatTime, timeAgo } from "../lib/format";
 import { chartLabels, windowLong } from "../lib/windows";
 import { BucketChart } from "./BucketChart";
@@ -79,7 +79,7 @@ export function PlayerDrawer({ playerId, playerName, initialWindow, onClose }: P
         <Panel title="Rules">
           {d ? (
             <CountList
-              items={d.byRule.map((r) => ({ key: r.rule, label: r.rule, count: r.count }))}
+              items={d.byRule.map((r) => ({ key: r.rule, label: ruleLabel(r.rule), count: r.count }))}
               empty={`Nothing in the ${windowLong(windowId)}.`}
             />
           ) : (

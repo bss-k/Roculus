@@ -16,6 +16,7 @@ import { useCurrentGame } from "../hooks/useGames";
 import { formatDateTime, timeAgo } from "../lib/format";
 import { Modal } from "./Modal";
 import { Empty, Panel } from "./Panel";
+import { SecretField } from "./SecretField";
 
 const GRACE_OPTIONS = [
   { hours: 0, label: "None (old key stops now)" },
@@ -438,20 +439,6 @@ function AuditList({ items }: { items: AuditRow[] }) {
 }
 
 function NewKeyModal({ rotated, onDone }: { rotated: RotatedKey; onDone: () => void }) {
-  const [copied, setCopied] = useState<"yes" | "failed" | null>(null);
-  const field = useRef<HTMLInputElement>(null);
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(rotated.key);
-      setCopied("yes");
-    } catch {
-      // Clipboard access can be refused; select the text so Ctrl/Cmd+C works instead.
-      field.current?.select();
-      setCopied("failed");
-    }
-  }
-
   const old = rotated.previous[0];
   return (
     <Modal
@@ -468,20 +455,7 @@ function NewKeyModal({ rotated, onDone }: { rotated: RotatedKey; onDone: () => v
         <strong>Copy it now: this is the only time it&apos;s shown.</strong> Roculus keeps only a hash of it, so it
         can&apos;t be shown again. If it&apos;s lost, rotate again.
       </p>
-      <div className="key-reveal">
-        <input
-          ref={field}
-          className="search mono key-field"
-          readOnly
-          value={rotated.key}
-          aria-label="New key"
-          onFocus={(e) => e.currentTarget.select()}
-        />
-        <button type="button" className="btn-ghost" onClick={copy}>
-          {copied === "yes" ? "Copied" : "Copy"}
-        </button>
-      </div>
-      {copied === "failed" && <p className="muted">Couldn&apos;t use the clipboard; the key is selected, press Ctrl/Cmd+C.</p>}
+      <SecretField value={rotated.key} label="New key" />
       {old && (
         <p className="muted">
           Previous key {old.prefix}…{" "}

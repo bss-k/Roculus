@@ -3,7 +3,7 @@ import { api, type Category, type Violation } from "../api/client";
 import { Empty, Panel } from "../components/Panel";
 import { ViolationsTable } from "../components/ViolationsTable";
 import { usePolling } from "../hooks/usePolling";
-import { CATEGORY_LABELS } from "../lib/categories";
+import { CATEGORY_LABELS, ruleLabel } from "../lib/categories";
 import { formatNumber } from "../lib/format";
 
 const PAGE_SIZE = 50;
@@ -67,7 +67,7 @@ export function Violations() {
           <option value="">All rules</option>
           {rules.data?.map((r) => (
             <option key={r.rule} value={r.rule}>
-              {r.rule} ({formatNumber(r.count)} in 24h)
+              {ruleLabel(r.rule)} ({formatNumber(r.count)} in 24h)
             </option>
           ))}
         </select>

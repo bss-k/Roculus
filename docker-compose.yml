@@ -35,6 +35,11 @@ services:
       # X-Forwarded-For. Trusting it is safe only because the API has no published port: every
       # request comes through Caddy, which overwrites whatever X-Forwarded-For the client sent.
       TRUST_PROXY: "true"
+      # Where the login page and the dashboard are, and the first account (used only while there are none).
+      LOGIN_DOMAIN: ${LOGIN_DOMAIN:-}
+      DOMAIN: ${DOMAIN:-}
+      DASHBOARD_USER: ${DASHBOARD_USER:-}
+      DASHBOARD_PASSWORD_HASH: ${DASHBOARD_PASSWORD_HASH:-}
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/healthz >/dev/null || exit 1"]
       interval: 10s
@@ -71,9 +76,8 @@ services:
     # Checks the settings below before starting Caddy (clearer errors than Caddy's own).
     entrypoint: ["/bin/sh", "/etc/caddy/start.sh"]
     environment:
+      LOGIN_DOMAIN: ${LOGIN_DOMAIN:-}
       DOMAIN: ${DOMAIN:-}
-      DASHBOARD_USER: ${DASHBOARD_USER:-}
-      DASHBOARD_PASSWORD_HASH: ${DASHBOARD_PASSWORD_HASH:-}
     ports:
       - "80:80" # certificate challenges, and redirects to HTTPS
       - "443:443"

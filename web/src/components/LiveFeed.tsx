@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { Violation } from "../api/client";
-import { subject } from "../lib/categories";
+import { ruleLabel, subject } from "../lib/categories";
 import { timeAgo } from "../lib/format";
 import { ModeBadge } from "./ModeBadge";
 import { Empty } from "./Panel";
@@ -27,7 +27,7 @@ export function LiveFeed({ items }: { items: Violation[] }) {
           <div className="feed-body">
             <div className="feed-who">{v.playerName}</div>
             <div className="feed-detail">
-              {subject(v)}, <span className="rule">{v.rule}</span>: {v.detail}
+              {subject(v)}, <span className="rule">{ruleLabel(v.rule)}</span>: {v.detail}
             </div>
           </div>
           <div className="feed-meta">

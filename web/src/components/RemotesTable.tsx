@@ -1,5 +1,6 @@
 import type { MouseEvent } from "react";
 import type { RemoteRow } from "../api/client";
+import { ruleLabel } from "../lib/categories";
 import { formatDateTime, formatNumber, timeAgo } from "../lib/format";
 import { ModeBadge } from "./ModeBadge";
 import { Sparkline } from "./Sparkline";
@@ -61,7 +62,7 @@ export function RemotesTable({ rows, updating, onOpen }: RemotesTableProps) {
                 <span className="chips">
                   {r.byRule.slice(0, RULE_CHIPS).map((rule) => (
                     <span key={rule.rule} className="chip">
-                      {rule.rule} <span className="chip-count">{formatNumber(rule.count)}</span>
+                      {ruleLabel(rule.rule)} <span className="chip-count">{formatNumber(rule.count)}</span>
                     </span>
                   ))}
                   {r.byRule.length > RULE_CHIPS && <span className="muted">+{r.byRule.length - RULE_CHIPS}</span>}

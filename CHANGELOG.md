@@ -7,11 +7,19 @@ All notable changes to this project. Versions follow [Semantic Versioning](https
 ### Added
 - Games add themselves: one shared ingest key works in every game, and a game appears in the menu, with its
   Roblox name, when its first server connects. No server commands, `.env` edits or restarts per game.
-- Detection categories: malicious remote call, possible movement hack, possible combat hack, other. Shown on
+- Detection categories: remote exploit, movement hack, combat hack, other. Shown on
   every screen, with a filter on Violations. Behaviour checks no longer count as attacked remotes.
+- Rules read as plain words on every screen ("Moved too fast", "Remote spam"). The codes games send are unchanged.
+- A login page at `LOGIN_DOMAIN` (pengo.cc) instead of the browser's pop-up, with an account per person and three
+  permission levels: owner, admin and viewer. Owners manage people on the new People screen. The login in
+  `.env` becomes the first owner. Sign-ins and account changes are recorded in `account_audit`.
+- `reset-password` CLI, for an owner who forgets theirs.
+- The game menu is our own drop-down, with full keyboard support.
 - `roblox/Roculus.luau`: the one module a game requires, ready to turn into a Roblox package.
 
 ### Changed
+- **The deploy needs `LOGIN_DOMAIN`**, a DNS name pointing at the server that is the parent of `DOMAIN`. Follow
+  "Updating" in the [deploy guide](docs/deploy-oracle.md), in order.
 - **The dashboard needs `ROCULUS_DASHBOARD_KEY`**, which replaces `ROCULUS_READ_KEYS` / `ROCULUS_READ_KEY`. Follow
   "Updating" in the [deploy guide](docs/deploy-oracle.md) to switch without downtime.
 - Renamed from Oculus to Roculus everywhere people see it: the Roblox module is `RoculusClient.luau`, its

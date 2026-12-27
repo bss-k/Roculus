@@ -48,10 +48,8 @@ jobs:
       - name: Build web image
         run: docker build -f web/Dockerfile -t roculus-web:ci .
       - name: Validate Caddyfile
-        # A throwaway hash: caddy validate needs a well-formed one to load the basic_auth block.
         run: |
-          HASH=$(docker run --rm caddy:2-alpine caddy hash-password --plaintext ci-only-not-a-secret)
-          docker run --rm -e DOMAIN=roculus.example.com -e DASHBOARD_USER=ci -e DASHBOARD_PASSWORD_HASH="$HASH" \
+          docker run --rm -e LOGIN_DOMAIN=example.com -e DOMAIN=roculus.example.com \
             -v "$PWD/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" \
             caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
       - name: Check nginx config (rendered from the template, as in the web image)

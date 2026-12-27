@@ -1,5 +1,5 @@
 import type { Violation } from "../api/client";
-import { CATEGORY_LABELS } from "../lib/categories";
+import { CATEGORY_LABELS, ruleLabel } from "../lib/categories";
 import { formatDateTime } from "../lib/format";
 import { ModeBadge } from "./ModeBadge";
 
@@ -27,7 +27,7 @@ export function ViolationsTable({ items }: { items: Violation[] }) {
                 <ModeBadge mode={v.mode} kind="result" />
               </td>
               <td className="nowrap">{CATEGORY_LABELS[v.category]}</td>
-              <td className="rule">{v.rule}</td>
+              <td className="rule">{ruleLabel(v.rule)}</td>
               <td className="mono">{v.remote ?? <span className="muted">—</span>}</td>
               <td>
                 {v.playerName} <span className="muted">({v.playerId})</span>
