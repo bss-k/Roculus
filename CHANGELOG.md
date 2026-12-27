@@ -4,6 +4,11 @@ All notable changes to this project. Versions follow [Semantic Versioning](https
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-27
+
+Games add themselves, detections have categories, and everyone signs in with their own account.
+**Not a drop-in update:** the deploy needs two new settings, see Changed.
+
 ### Added
 - Games add themselves: one shared ingest key works in every game, and a game appears in the menu, with its
   Roblox name, when its first server connects. No server commands, `.env` edits or restarts per game.
@@ -21,13 +26,14 @@ All notable changes to this project. Versions follow [Semantic Versioning](https
 ### Changed
 - **The deploy needs `LOGIN_DOMAIN`**, a DNS name pointing at the server that is the parent of `DOMAIN`. Follow
   "Updating" in the [deploy guide](docs/deploy-oracle.md), in order.
-- **The dashboard needs `ROCULUS_DASHBOARD_KEY`**, which replaces `ROCULUS_READ_KEYS` / `ROCULUS_READ_KEY`. Follow
+- **The dashboard needs `ROCULUS_DASHBOARD_KEY`**, which replaces `OCULUS_READ_KEYS` / `OCULUS_READ_KEY`. Follow
   "Updating" in the [deploy guide](docs/deploy-oracle.md) to switch without downtime.
 - Renamed from Oculus to Roculus everywhere people see it: the Roblox module is `RoculusClient.luau`, its
   default secret name is `RoculusApiKey`.
 - The game menu is always shown, even with one game.
 
 ### Upgrading
+- The API applies migrations `004`–`006` on start.
 - Existing games, their keys and their data carry on. Stored `AntiCheat` events become movement detections.
 - Keep the server's project folder name: Docker Compose names the database volume after it.
 - The database and backup files keep the name `oculus`, so existing data and backups still work.
@@ -70,4 +76,5 @@ First release: ingest, dashboard, key management and a production deploy setup.
 ### Upgrading
 - Fresh install: the API applies migrations `001`–`003` on start.
 
+[2.0.0]: https://github.com/bss-k/Roculus/releases/tag/v2.0.0
 [1.0.0]: https://github.com/bss-k/Roculus/releases/tag/v1.0.0

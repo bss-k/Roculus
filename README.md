@@ -32,7 +32,7 @@ flowchart LR
     CADDY -- "/v1/*, /auth/*" --> API
     CADDY -- "everything else, after login" --> WEB
     API --> DB
-    WEB -- "/dash/v1 → GET /v1/* + the chosen game's read key (added by nginx)" --> API
+    WEB -- "/dash/v1 → GET /v1/* + the dashboard key (added by nginx) + the chosen game" --> API
     WEB -- "/dash/admin → /v1/admin/* + admin key (typed in, passed through)" --> API
     BK -- pg_dump --> DB
   end
@@ -236,6 +236,9 @@ Postgres are only reachable inside the compose network. The API and dashboard ha
 healthchecks, everything restarts unless stopped, and the `backup` service dumps the database
 nightly into `./backups`.
 
+`LOGIN_DOMAIN` shows the login page. It can show a site of your own instead, linked from the dashboard:
+see [Your own home site](docs/deploy-oracle.md#your-own-home-site).
+
 ## Tests
 
 248 API tests (Vitest, against a real Postgres via `app.inject()`, no network):
@@ -261,8 +264,8 @@ the admin rate-limit bucket; strict validation of every new param and body. Inge
 boundaries by arrival time, per-game isolation, refusals attributed to the game's keys (expired
 ones included), unattributed bad-key refusals counted separately, and the silent-server flag.
 
-CI also builds both Docker images and validates the Caddyfile, the rendered nginx config (with
-several games and with the single-key setting) and the compose file.
+CI also builds both Docker images and validates the Caddyfile (with and without a home site), the
+rendered nginx config and the compose file.
 
 ## Metrics
 

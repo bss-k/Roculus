@@ -227,7 +227,7 @@ The API applies any new migrations when it starts.
 domain (section 4), wait until `dig +short example.com` shows the VM's IP, and add `LOGIN_DOMAIN=example.com` to
 `.env`. Your username and password stay the same: they become the first account.
 
-**From a version that used `ROCULUS_READ_KEYS`:** the dashboard now needs `ROCULUS_DASHBOARD_KEY`. Update
+**From a version that used `OCULUS_READ_KEYS` (1.0.0) or `ROCULUS_READ_KEYS`:** the dashboard now needs `ROCULUS_DASHBOARD_KEY`. Update
 the API first, so the dashboard never goes down:
 
 ```bash
@@ -236,7 +236,7 @@ docker compose --profile deploy up -d --build api
 docker compose --profile deploy exec api node dist/bin/create-key.js --all-games --scope read
 ```
 
-Put that key in `.env` as `ROCULUS_DASHBOARD_KEY=<key>`, delete the `ROCULUS_READ_KEYS` line (or its older
+Put that key in `.env` as `ROCULUS_DASHBOARD_KEY=<key>`, delete the old read-keys line (any of its
 names), and run `docker compose --profile deploy up -d --build`. Existing games, their data and
 their ingest keys carry on as they are.
 
