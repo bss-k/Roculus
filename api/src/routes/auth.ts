@@ -52,7 +52,9 @@ const REFUSALS: Record<ChangeRefusal, [status: number, message: string]> = {
 const signedOut = (reply: FastifyReply) => reply.code(401).send({ error: "signed_out", message: "sign in first" });
 
 export function authRoutes(db: Db, config: Config, attempts: TokenBucket) {
-  const loginUrl = config.LOGIN_DOMAIN ? `https://${config.LOGIN_DOMAIN}/` : "/login.html";
+  // Without LOGIN_DOMAIN (local dev) these are Vite's own pages.
+  const homeUrl = config.LOGIN_DOMAIN ? `https://${config.LOGIN_DOMAIN}/` : "/home.html";
+  const loginUrl = config.LOGIN_DOMAIN ? `${homeUrl}login` : "/login.html";
   // DOMAIN can list several names while one replaces another: the first is the current one.
   const domain = config.DOMAIN?.split(/[\s,]+/).find(Boolean);
   const dashboardUrl = domain ? `https://${domain}/` : "/";
@@ -96,7 +98,7 @@ export function authRoutes(db: Db, config: Config, attempts: TokenBucket) {
 
     app.get("/auth/me", async (request, reply) => {
       const user = await currentUser(request);
-      return user ? { ...user, dashboardUrl } : signedOut(reply);
+      return user ? { ...user, dashboardUrl, homeUrl } : signedOut(reply);
     });
 
     app.post("/auth/login", async (request, reply) => {

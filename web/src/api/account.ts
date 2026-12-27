@@ -7,6 +7,7 @@ export interface Me {
   username: string;
   role: Role;
   dashboardUrl: string;
+  homeUrl: string; // pengo.cc
 }
 
 export interface Person {

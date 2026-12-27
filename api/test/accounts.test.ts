@@ -96,7 +96,7 @@ describe("/auth/check, which Caddy asks before serving the dashboard", () => {
 
   it("sends a signed-out page to the login, and answers data calls with 401", async () => {
     const page = await check("/");
-    expect([page.statusCode, page.headers.location]).toEqual([302, "https://pengo.test/"]);
+    expect([page.statusCode, page.headers.location]).toEqual([302, "https://pengo.test/login"]);
     expect((await check("/dash/v1/games")).statusCode).toBe(401);
     expect((await check("/assets/index.js", undefined, "*/*")).statusCode).toBe(401);
     expect((await check("/", "pengo_session=made-up")).statusCode).toBe(302);
@@ -133,7 +133,7 @@ describe("people", () => {
   it("applies a role change at once", async () => {
     const vi = await add(owner, "Vi", "viewer");
     await call("POST", `/auth/people/${vi.id}/role`, owner, { role: "admin" });
-    expect((await call("GET", "/auth/me", vi.cookie)).json()).toMatchObject({ username: "Vi", role: "admin" });
+    expect((await call("GET", "/auth/me", vi.cookie)).json()).toMatchObject({ username: "Vi", role: "admin", homeUrl: "https://pengo.test/" });
   });
 
   it("signs people out when they are removed or their password is reset", async () => {

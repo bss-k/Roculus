@@ -1,7 +1,8 @@
-// The page at pengo.cc: sign in, then on to the admin panel (Roculus, on its own subdomain).
+// pengo.cc/login: sign in, then on to the admin panel (Roculus, on its own subdomain).
 import { StrictMode, useEffect, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { accountApi } from "./api/account";
+import { HOME_PATH } from "./lib/paths";
 import logo from "./pengo-logo.png";
 import "@fontsource-variable/plus-jakarta-sans";
 import "./theme.css";
@@ -35,10 +36,10 @@ function Login() {
   return (
     <main className="login">
       <form className="login-card" onSubmit={submit}>
-        <div className="login-brand">
+        <a className="login-brand" href={HOME_PATH}>
           <img src={logo} alt="" />
           Pengo
-        </div>
+        </a>
         <h1 className="login-title">Sign in to the admin panel</h1>
         <label className="field">
           Username

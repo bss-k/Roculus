@@ -2,7 +2,7 @@
 # certificates from Let's Encrypt (or uses its own local CA for names under localhost), decrypts
 # each request, and passes it on as plain HTTP inside the compose network.
 #
-#   {$LOGIN_DOMAIN}  pengo.cc: the login page
+#   {$LOGIN_DOMAIN}  pengo.cc: the public home page, and the login page at /login
 #   {$DOMAIN}        roculus.pengo.cc: the dashboard behind that login, and the API for game servers
 
 (common) {
@@ -35,12 +35,16 @@
 {$LOGIN_DOMAIN} {
 	import common
 
-	# The login page's own scripts, styles and fonts.
+	# The pages' own scripts, styles and fonts.
 	handle /assets/* {
 		reverse_proxy web:80
 	}
-	handle {
+	handle /login {
 		rewrite * /login.html
+		reverse_proxy web:80
+	}
+	handle {
+		rewrite * /home.html
 		reverse_proxy web:80
 	}
 }

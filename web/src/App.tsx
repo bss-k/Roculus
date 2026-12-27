@@ -38,6 +38,12 @@ export function App() {
           <div className="topbar-inner">
             <div className="topbar-start">
               <div className="brand">
+                <a className="brand-home" href={me?.homeUrl ?? "/home.html"}>
+                  Pengo
+                </a>
+                <span className="brand-slash" aria-hidden>
+                  /
+                </span>
                 <span className="brand-mark" aria-hidden />
                 Roculus
               </div>
