@@ -7,7 +7,7 @@ export interface Me {
   username: string;
   role: Role;
   dashboardUrl: string;
-  homeUrl: string; // pengo.cc
+  homeUrl: string | null; // the home site on the login domain, if there is one
 }
 
 export interface Person {

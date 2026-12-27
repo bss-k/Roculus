@@ -10,8 +10,8 @@ All notable changes to this project. Versions follow [Semantic Versioning](https
 - Detection categories: remote exploit, movement hack, combat hack, other. Shown on
   every screen, with a filter on Violations. Behaviour checks no longer count as attacked remotes.
 - Rules read as plain words on every screen ("Moved too fast", "Remote spam"). The codes games send are unchanged.
-- A public home page at `LOGIN_DOMAIN` (pengo.cc), linked from the dashboard's top bar.
-- A login page at `LOGIN_DOMAIN`/login instead of the browser's pop-up, with an account per person and three
+- `HOME_UPSTREAM`: show a site of your own at `LOGIN_DOMAIN`, linked from the dashboard's top bar.
+- A login page at `LOGIN_DOMAIN` instead of the browser's pop-up, with an account per person and three
   permission levels: owner, admin and viewer. Owners manage people on the new People screen. The login in
   `.env` becomes the first owner. Sign-ins and account changes are recorded in `account_audit`.
 - `reset-password` CLI, for an owner who forgets theirs.

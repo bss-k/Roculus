@@ -1,9 +1,7 @@
-// pengo.cc/login: sign in, then on to the admin panel (Roculus, on its own subdomain).
+// The login page, shown on LOGIN_DOMAIN when no home site there has its own (HOME_UPSTREAM).
 import { StrictMode, useEffect, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { accountApi } from "./api/account";
-import { HOME_PATH } from "./lib/paths";
-import logo from "./pengo-logo.png";
 import "@fontsource-variable/plus-jakarta-sans";
 import "./theme.css";
 
@@ -36,11 +34,11 @@ function Login() {
   return (
     <main className="login">
       <form className="login-card" onSubmit={submit}>
-        <a className="login-brand" href={HOME_PATH}>
-          <img src={logo} alt="" />
-          Pengo
-        </a>
-        <h1 className="login-title">Sign in to the admin panel</h1>
+        <div className="login-brand">
+          <span className="brand-mark" aria-hidden />
+          Roculus
+        </div>
+        <h1 className="login-title">Sign in to the dashboard</h1>
         <label className="field">
           Username
           <input className="search" name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} required autoFocus />

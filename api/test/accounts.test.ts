@@ -5,7 +5,7 @@ import { createFirstOwner, resetPasswordByName, signIn, type Role } from "../src
 import { rejections, resetDb, testApp, testDb } from "./helpers.js";
 
 const db = testDb();
-const config = { LOGIN_DOMAIN: "pengo.test", DOMAIN: "roculus.pengo.test, old.pengo.test" };
+const config = { LOGIN_DOMAIN: "example.test", DOMAIN: "roculus.example.test, old.example.test", HOME_UPSTREAM: "home:8080" };
 let app = testApp(db, config);
 const ownerPassword = generatePassword();
 
@@ -41,8 +41,8 @@ afterAll(() => db.end());
 describe("signing in", () => {
   it("sets a cookie for the login domain and its subdomains, and points at the dashboard", async () => {
     const { res } = await login("BOSS", ownerPassword);
-    expect(res.json()).toEqual({ dashboardUrl: "https://roculus.pengo.test/" });
-    expect(res.headers["set-cookie"]).toMatch(/^pengo_session=.{43}; Path=\/; Max-Age=604800; HttpOnly; SameSite=Lax; Domain=pengo\.test; Secure$/);
+    expect(res.json()).toEqual({ dashboardUrl: "https://roculus.example.test/" });
+    expect(res.headers["set-cookie"]).toMatch(/^roculus_session=.{43}; Path=\/; Max-Age=604800; HttpOnly; SameSite=Lax; Domain=example\.test; Secure$/);
   });
 
   it("stores no token or password, and strengthens a hash from .env", async () => {
@@ -96,10 +96,10 @@ describe("/auth/check, which Caddy asks before serving the dashboard", () => {
 
   it("sends a signed-out page to the login, and answers data calls with 401", async () => {
     const page = await check("/");
-    expect([page.statusCode, page.headers.location]).toEqual([302, "https://pengo.test/login"]);
+    expect([page.statusCode, page.headers.location]).toEqual([302, "https://example.test/login"]);
     expect((await check("/dash/v1/games")).statusCode).toBe(401);
     expect((await check("/assets/index.js", undefined, "*/*")).statusCode).toBe(401);
-    expect((await check("/", "pengo_session=made-up")).statusCode).toBe(302);
+    expect((await check("/", "roculus_session=made-up")).statusCode).toBe(302);
   });
 
   it("lets viewers look but not manage keys", async () => {
@@ -133,7 +133,7 @@ describe("people", () => {
   it("applies a role change at once", async () => {
     const vi = await add(owner, "Vi", "viewer");
     await call("POST", `/auth/people/${vi.id}/role`, owner, { role: "admin" });
-    expect((await call("GET", "/auth/me", vi.cookie)).json()).toMatchObject({ username: "Vi", role: "admin", homeUrl: "https://pengo.test/" });
+    expect((await call("GET", "/auth/me", vi.cookie)).json()).toMatchObject({ username: "Vi", role: "admin", homeUrl: "https://example.test/" });
   });
 
   it("signs people out when they are removed or their password is reset", async () => {

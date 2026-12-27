@@ -38,6 +38,7 @@ services:
       # Where the login page and the dashboard are, and the first account (used only while there are none).
       LOGIN_DOMAIN: ${LOGIN_DOMAIN:-}
       DOMAIN: ${DOMAIN:-}
+      HOME_UPSTREAM: ${HOME_UPSTREAM:-}
       DASHBOARD_USER: ${DASHBOARD_USER:-}
       DASHBOARD_PASSWORD_HASH: ${DASHBOARD_PASSWORD_HASH:-}
     healthcheck:
@@ -78,6 +79,7 @@ services:
     environment:
       LOGIN_DOMAIN: ${LOGIN_DOMAIN:-}
       DOMAIN: ${DOMAIN:-}
+      HOME_UPSTREAM: ${HOME_UPSTREAM:-}
     ports:
       - "80:80" # certificate challenges, and redirects to HTTPS
       - "443:443"

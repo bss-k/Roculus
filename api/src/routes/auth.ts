@@ -4,8 +4,8 @@
   /auth/check is what Caddy asks before it serves anything of the dashboard (forward_auth in
   caddy/Caddyfile): 2xx lets the request through, anything else is sent to the browser as it is.
 
-  The cookie covers LOGIN_DOMAIN and its subdomains, so signing in at pengo.cc also signs you in
-  at roculus.pengo.cc. SameSite=Lax keeps other sites from sending it with a POST or DELETE.
+  The cookie covers LOGIN_DOMAIN and its subdomains, so signing in at example.com also signs you
+  in at roculus.example.com. SameSite=Lax keeps other sites from sending it with a POST or DELETE.
 
   Refusals are answered here instead of thrown as Rejections: rejected_requests is about game
   servers and API keys, and a mistyped password would show up there as a bad key.
@@ -32,7 +32,7 @@ import {
 import { AddPersonBody, ChangePasswordBody, PersonParams, RoleBody, SignInBody } from "../schemas/accounts.js";
 import { EmptyBody } from "../schemas/queries.js";
 
-const COOKIE = "pengo_session";
+const COOKIE = "roculus_session";
 
 function sessionToken(request: FastifyRequest): string | null {
   for (const part of (request.headers.cookie ?? "").split(";")) {
@@ -52,9 +52,9 @@ const REFUSALS: Record<ChangeRefusal, [status: number, message: string]> = {
 const signedOut = (reply: FastifyReply) => reply.code(401).send({ error: "signed_out", message: "sign in first" });
 
 export function authRoutes(db: Db, config: Config, attempts: TokenBucket) {
-  // Without LOGIN_DOMAIN (local dev) these are Vite's own pages.
-  const homeUrl = config.LOGIN_DOMAIN ? `https://${config.LOGIN_DOMAIN}/` : "/home.html";
-  const loginUrl = config.LOGIN_DOMAIN ? `${homeUrl}login` : "/login.html";
+  // Without LOGIN_DOMAIN (local dev) the login page is Vite's own.
+  const loginUrl = config.LOGIN_DOMAIN ? `https://${config.LOGIN_DOMAIN}/login` : "/login.html";
+  const homeUrl = config.HOME_UPSTREAM ? `https://${config.LOGIN_DOMAIN}/` : null;
   // DOMAIN can list several names while one replaces another: the first is the current one.
   const domain = config.DOMAIN?.split(/[\s,]+/).find(Boolean);
   const dashboardUrl = domain ? `https://${domain}/` : "/";

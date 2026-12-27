@@ -23,6 +23,7 @@ const EnvSchema = z.object({
   // Deploy only (see .env.example). Compose passes unset ones as "".
   LOGIN_DOMAIN: optional,
   DOMAIN: optional,
+  HOME_UPSTREAM: optional,
   DASHBOARD_USER: optional,
   DASHBOARD_PASSWORD_HASH: optional,
 });

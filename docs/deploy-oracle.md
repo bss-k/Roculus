@@ -4,13 +4,13 @@ This takes you from an empty Oracle Cloud account to Roculus running at `https:/
 with game servers posting to `https://<your domain>/v1/events` and the dashboard behind a login.
 
 Every command after "Install Docker" was run end to end on a local copy of this deploy
-(`LOGIN_DOMAIN=pengo.localhost`, `DOMAIN=roculus.pengo.localhost`, Caddy's internal CA) before this guide was written. The Oracle-specific steps
+(`LOGIN_DOMAIN=example.localhost`, `DOMAIN=roculus.example.localhost`, Caddy's internal CA) before this guide was written. The Oracle-specific steps
 (console, security list, iptables, DNS) can only be checked on a real VM: follow them, then test
 from outside as described.
 
 ```
 Internet ──► Caddy :80/:443 (TLS, security headers, body limit)
-               ├─ login domain ──► the public home page, and /login
+               ├─ login domain ──► the login page
                ├─ /v1/*        ──► api:3000   (game servers and API clients; API keys)
                └─ everything else ─ login ─► web:80 (nginx: dashboard, /dash proxies) ──► api:3000
              api ──► db (Postgres, localhost only) ◄── backup (nightly pg_dump into ./backups)
@@ -98,8 +98,8 @@ your own computer:
 dig +short roculus.example.com
 ```
 
-Add a second A record, to the same IP, for its parent name (`example.com`): that is where the home page and
-the login page live. Point other subdomains of it only at servers you trust: they receive the login cookie too.
+Add a second A record, to the same IP, for its parent name (`example.com`): that is where the login page
+lives. Point other subdomains of it only at servers you trust: they receive the login cookie too.
 
 If you ever recreate the VM, its public IP changes: update both records.
 
@@ -116,7 +116,7 @@ Fill in `.env` (it's git-ignored; never commit it):
 | --- | --- |
 | `POSTGRES_PASSWORD` | a long random value: `openssl rand -hex 24` |
 | `DOMAIN` | the dashboard's DNS name from step 4: `roculus.example.com` |
-| `LOGIN_DOMAIN` | the home page's DNS name, its parent: `example.com` |
+| `LOGIN_DOMAIN` | the login page's DNS name, its parent: `example.com` |
 | `DASHBOARD_USER` | your username, for the first account (letters, digits, `.`, `_`, `-`) |
 | `DASHBOARD_PASSWORD_HASH` | a bcrypt hash of your password, **in single quotes** (see below) |
 | `ROCULUS_DASHBOARD_KEY` | leave empty for now: created in step 6 |
@@ -169,7 +169,7 @@ certificate within a minute or so; `docker compose --profile deploy logs caddy` 
 
 ```bash
 curl -I http://roculus.example.com/            # expect 308, redirecting to https://
-curl -I https://example.com/                   # expect 200: the home page
+curl -I https://example.com/                   # expect 200: the login page
 curl -I https://roculus.example.com/v1/games   # expect 401: the API wants a key
 ```
 
@@ -193,6 +193,14 @@ the shared ingest key (reload the dashboard to see it): [roblox-integration.md](
 
 A new game takes its name from Roblox. To choose another one, or to give a game its own admin key:
 `docker compose --profile deploy exec api node dist/bin/create-key.js --game "Name" --universe <universeId> --scope admin`.
+
+### Your own home site
+
+`LOGIN_DOMAIN` shows the login page. To show a site of your own there instead, run it as a container on this
+project's compose network (`docker network ls`: the folder's name plus `_default`) and set
+`HOME_UPSTREAM=<container>:<port>` in `.env`, then `docker compose --profile deploy up -d`. It gets every
+request except `/auth/*`. It needs its own sign-in form at `/login`, which posts `{"username", "password"}` as JSON
+to `/auth/login` and then opens the `dashboardUrl` it gets back.
 
 ### Changing the domain
 

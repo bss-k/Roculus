@@ -1,4 +1,4 @@
--- People who can sign in at pengo.cc, what each may do, and what was done to accounts.
+-- People who can sign in, what each may do, and what was done to accounts.
 CREATE TABLE users (
   id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   username        text NOT NULL,
