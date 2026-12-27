@@ -2,6 +2,7 @@
 import { StrictMode, useEffect, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { accountApi } from "./api/account";
+import logo from "./pengo-logo.png";
 import "@fontsource-variable/plus-jakarta-sans";
 import "./theme.css";
 
@@ -34,7 +35,10 @@ function Login() {
   return (
     <main className="login">
       <form className="login-card" onSubmit={submit}>
-        <div className="login-brand">Pengo</div>
+        <div className="login-brand">
+          <img src={logo} alt="" />
+          Pengo
+        </div>
         <h1 className="login-title">Sign in to the admin panel</h1>
         <label className="field">
           Username
